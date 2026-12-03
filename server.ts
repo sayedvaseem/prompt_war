@@ -539,7 +539,7 @@ For each opportunity you find in search results, list:
 - Eligibility
 - Key required skills`;
 
-  const searchModels = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
+  const searchModels = ['gemini-4-hydrogen', 'gemini-3.5-flash'];
 
   for (let idx = 0; idx < searchModels.length; idx++) {
     const modelName = searchModels[idx];
