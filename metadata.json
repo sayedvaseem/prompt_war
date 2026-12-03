@@ -1,0 +1,6 @@
+{
+  "name": "CareerOS",
+  "description": "Career readiness, skill gap diagnostics, and 14-day preparation roadmap for final-year engineering students in India.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
