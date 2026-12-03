@@ -8,14 +8,18 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #FFFFFF;
-    color: #111318;
+    background-color: #F4F7F8;
+    color: #0F172A;
     -webkit-tap-highlight-color: transparent;
   }
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.025em;
+    letter-spacing: -0.008em;
+  }
+
+  h1 {
+    letter-spacing: -0.005em;
   }
 
   .tabular-nums {

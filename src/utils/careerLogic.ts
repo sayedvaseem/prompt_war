@@ -427,6 +427,19 @@ export function getDeadlineStatus(
   };
 }
 
+export function getVerifiedOpportunityDeadline(
+  opportunity: Pick<RankedOpportunity, 'deadline' | 'source'>
+): string | null {
+  return opportunity.source === 'google-search' ? opportunity.deadline : null;
+}
+
+export function getOpportunityDeadlineStatus(
+  opportunity: Pick<RankedOpportunity, 'deadline' | 'source'>,
+  referenceDate: Date = new Date()
+): DeadlineStatus {
+  return getDeadlineStatus(getVerifiedOpportunityDeadline(opportunity), referenceDate);
+}
+
 export function filterOpportunitiesByType(
   items: RankedOpportunity[],
   filter: 'all' | OpportunityType
@@ -518,7 +531,7 @@ export function summarizeTracker(
     }
 
     if (item.column !== 'Rejected') {
-      const deadlineStatus = getDeadlineStatus(item.opportunity.deadline, referenceDate);
+      const deadlineStatus = getOpportunityDeadlineStatus(item.opportunity, referenceDate);
       const reminderStatus = getDeadlineStatus(item.reminderDate || null, referenceDate);
       if (deadlineStatus.isDueSoon || reminderStatus.isDueSoon) {
         dueSoonItems.push({ tracked: item, deadlineStatus, reminderStatus });

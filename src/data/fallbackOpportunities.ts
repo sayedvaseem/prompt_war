@@ -1,11 +1,5 @@
 import type { OpportunityBase } from '../types/career';
 
-function offsetIsoDate(daysFromToday: number): string {
-  const date = new Date();
-  date.setUTCDate(date.getUTCDate() + daysFromToday);
-  return date.toISOString().slice(0, 10);
-}
-
 export function getFallbackOpportunities(): OpportunityBase[] {
   return [
     {
@@ -14,7 +8,7 @@ export function getFallbackOpportunities(): OpportunityBase[] {
       organization: 'Flipkart',
       type: 'hackathon',
       link: 'https://unstop.com/hackathons',
-      deadline: offsetIsoDate(5),
+      deadline: null,
       eligibility: 'B.Tech / B.E. students across India graduating in 2026 or 2027',
       skills: ['Data Structures', 'Algorithms', 'System Design', 'Node.js', 'SQL'],
     },
@@ -24,7 +18,7 @@ export function getFallbackOpportunities(): OpportunityBase[] {
       organization: 'Razorpay',
       type: 'internship',
       link: 'https://razorpay.com/jobs/',
-      deadline: offsetIsoDate(4),
+      deadline: null,
       eligibility: 'Final-year CS/IT undergraduates available for 6-month internship in Bengaluru',
       skills: ['Go', 'Node.js', 'PostgreSQL', 'Redis', 'REST APIs'],
     },
@@ -44,7 +38,7 @@ export function getFallbackOpportunities(): OpportunityBase[] {
       organization: 'Swiggy',
       type: 'job',
       link: 'https://careers.swiggy.com/',
-      deadline: offsetIsoDate(14),
+      deadline: null,
       eligibility: 'Final-year engineering students with strong problem solving and web backend projects',
       skills: ['Java', 'Node.js', 'React', 'Redis', 'Distributed Systems'],
     },
@@ -64,7 +58,7 @@ export function getFallbackOpportunities(): OpportunityBase[] {
       organization: 'Postman',
       type: 'internship',
       link: 'https://www.postman.com/company/careers/',
-      deadline: offsetIsoDate(11),
+      deadline: null,
       eligibility: 'Final-year B.Tech students in India for Bengaluru/Remote internship',
       skills: ['JavaScript', 'TypeScript', 'Node.js', 'React', 'API Testing'],
     },
@@ -74,7 +68,7 @@ export function getFallbackOpportunities(): OpportunityBase[] {
       organization: 'Ministry of Education Innovation Cell',
       type: 'hackathon',
       link: 'https://www.sih.gov.in/',
-      deadline: offsetIsoDate(6),
+      deadline: null,
       eligibility: 'Teams of 6 students enrolled in Indian engineering colleges',
       skills: ['React', 'Node.js', 'Python', 'SQL', 'Cloud Deployment'],
     },
@@ -94,7 +88,7 @@ export function getFallbackOpportunities(): OpportunityBase[] {
       organization: 'CRED',
       type: 'internship',
       link: 'https://careers.cred.club/',
-      deadline: offsetIsoDate(19),
+      deadline: null,
       eligibility: 'Final-year students with polished React/TypeScript web applications',
       skills: ['React', 'TypeScript', 'CSS', 'Performance Optimization', 'Git'],
     },
@@ -104,7 +98,7 @@ export function getFallbackOpportunities(): OpportunityBase[] {
       organization: 'Juspay',
       type: 'hackathon',
       link: 'https://juspay.in/careers',
-      deadline: offsetIsoDate(3),
+      deadline: null,
       eligibility: '2026/2027 engineering graduates across India',
       skills: ['C++', 'Graphs', 'Concurrency', 'Functional Programming', 'Backend'],
     },
@@ -124,7 +118,7 @@ export function getFallbackOpportunities(): OpportunityBase[] {
       organization: 'BrowserStack',
       type: 'job',
       link: 'https://www.browserstack.com/careers',
-      deadline: offsetIsoDate(21),
+      deadline: null,
       eligibility: '2026/2027 B.E./B.Tech CSE/IT graduates in Mumbai/Remote',
       skills: ['Node.js', 'React', 'Docker', 'Testing', 'Networking'],
     },
@@ -144,7 +138,7 @@ export function getFallbackOpportunities(): OpportunityBase[] {
       organization: 'Devfolio',
       type: 'hackathon',
       link: 'https://devfolio.co/hackathons',
-      deadline: offsetIsoDate(9),
+      deadline: null,
       eligibility: 'Open to Indian engineering students and builders',
       skills: ['TypeScript', 'React', 'Node.js', 'APIs', 'System Architecture'],
     },

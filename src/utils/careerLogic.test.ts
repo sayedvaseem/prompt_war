@@ -16,6 +16,7 @@ import {
   formatMinutes,
   getDeadlineStatus,
   getInitials,
+  getOpportunityDeadlineStatus,
   getReadinessTier,
   haveProfileDiagnosticInputsChanged,
   mergeEmptyWeeklyDays,
@@ -232,6 +233,21 @@ test('getDeadlineStatus computes due soon (<=7 days), unknown, and past states a
   assert.equal(passed.label, 'Deadline passed');
   assert.equal(passed.isPast, true);
   assert.equal(passed.isDueSoon, false);
+
+  const unverifiedFallback = getOpportunityDeadlineStatus(
+    { deadline: '2026-12-07', source: 'fallback' },
+    ref
+  );
+  assert.equal(unverifiedFallback.label, 'Check official page');
+  assert.equal(unverifiedFallback.daysRemaining, null);
+  assert.equal(unverifiedFallback.isDueSoon, false);
+
+  const verifiedSearch = getOpportunityDeadlineStatus(
+    { deadline: '2026-12-07', source: 'google-search' },
+    ref
+  );
+  assert.equal(verifiedSearch.label, '5 days left');
+  assert.equal(verifiedSearch.isDueSoon, true);
 });
 
 test('opportunity filtering and tracker board operations work end-to-end', () => {
