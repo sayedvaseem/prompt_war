@@ -6,16 +6,26 @@ import {
   createDemoProfile,
   createEmptyProfile,
   deriveNextBestAction,
+  filterOpportunitiesByType,
   formatMinutes,
+  getDeadlineStatus,
   getInitials,
   getReadinessTier,
+  haveProfileDiagnosticInputsChanged,
+  moveTrackedOpportunity,
   normalizeProfile,
   parsePersistedState,
   removeSkillChip,
+  removeTrackedOpportunity,
+  summarizeTracker,
   togglePlanDay,
+  trackOpportunity,
+  updateTrackedNote,
+  updateTrackedReminder,
   validateProfile,
 } from './careerLogic';
-import type { SkillGapAnalysis } from '../types/career';
+import { getFallbackOpportunities } from '../data/fallbackOpportunities';
+import type { RankedOpportunity, SkillGapAnalysis } from '../types/career';
 
 test('demo profile passes validation completely', () => {
   const demo = createDemoProfile();
@@ -124,6 +134,9 @@ test('parsePersistedState gracefully handles corrupt JSON and valid payloads', (
     profile: null,
     analysis: null,
     completedDays: [],
+    opportunities: [],
+    opportunitiesSource: null,
+    trackedOpportunities: [],
     updatedAt: null,
   });
 
@@ -131,6 +144,9 @@ test('parsePersistedState gracefully handles corrupt JSON and valid payloads', (
     profile: null,
     analysis: null,
     completedDays: [],
+    opportunities: [],
+    opportunitiesSource: null,
+    trackedOpportunities: [],
     updatedAt: null,
   });
 
@@ -144,6 +160,111 @@ test('parsePersistedState gracefully handles corrupt JSON and valid payloads', (
   const parsed = parsePersistedState(validPayload);
   assert.equal(parsed.profile?.name, demo.name);
   assert.deepEqual(parsed.completedDays, [1, 3]);
+  assert.deepEqual(parsed.opportunities, []);
+  assert.deepEqual(parsed.trackedOpportunities, []);
+});
+
+test('fallback opportunities list has 12-15 entries with valid structure', () => {
+  const list = getFallbackOpportunities();
+  assert.ok(list.length >= 12 && list.length <= 15);
+  for (const item of list) {
+    assert.ok(item.id);
+    assert.ok(item.title);
+    assert.ok(item.organization);
+    assert.ok(['internship', 'job', 'hackathon'].includes(item.type));
+    assert.ok(item.link.startsWith('https://'));
+    assert.ok(Array.isArray(item.skills) && item.skills.length > 0);
+  }
+});
+
+test('getDeadlineStatus computes due soon (<=7 days), unknown, and past states accurately', () => {
+  const ref = new Date('2026-12-02T12:00:00Z');
+
+  assert.deepEqual(getDeadlineStatus(null, ref), {
+    label: 'Check official page',
+    daysRemaining: null,
+    isDueSoon: false,
+    isPast: false,
+  });
+
+  const today = getDeadlineStatus('2026-12-02', ref);
+  assert.equal(today.label, 'Due today');
+  assert.equal(today.isDueSoon, true);
+
+  const inFiveDays = getDeadlineStatus('2026-12-07', ref);
+  assert.equal(inFiveDays.label, '5 days left');
+  assert.equal(inFiveDays.isDueSoon, true);
+
+  const inTenDays = getDeadlineStatus('2026-12-12', ref);
+  assert.equal(inTenDays.label, '10 days left');
+  assert.equal(inTenDays.isDueSoon, false);
+
+  const passed = getDeadlineStatus('2026-11-28', ref);
+  assert.equal(passed.label, 'Deadline passed');
+  assert.equal(passed.isPast, true);
+  assert.equal(passed.isDueSoon, false);
+});
+
+test('opportunity filtering and tracker board operations work end-to-end', () => {
+  const sampleOpps: RankedOpportunity[] = [
+    {
+      id: 'opp-1',
+      title: 'Backend Intern',
+      organization: 'Razorpay',
+      type: 'internship',
+      link: 'https://razorpay.com/jobs/',
+      deadline: '2026-12-06',
+      eligibility: 'Final year B.Tech',
+      skills: ['Node.js', 'SQL', 'Redis'],
+      match_score: 84,
+      reason: 'Matches your Node.js and SQL work on CampusQueue.',
+      missing_skills: ['Redis'],
+      source: 'fallback',
+    },
+    {
+      id: 'opp-2',
+      title: 'SDE-1',
+      organization: 'Atlassian',
+      type: 'job',
+      link: 'https://atlassian.com',
+      deadline: null,
+      eligibility: '2027 grad',
+      skills: ['C++', 'System Design'],
+      match_score: 72,
+      reason: 'Uses your C++ foundation.',
+      missing_skills: ['System Design'],
+      source: 'fallback',
+    },
+  ];
+
+  assert.equal(filterOpportunitiesByType(sampleOpps, 'all').length, 2);
+  assert.equal(filterOpportunitiesByType(sampleOpps, 'internship').length, 1);
+  assert.equal(filterOpportunitiesByType(sampleOpps, 'hackathon').length, 0);
+
+  let tracked = trackOpportunity([], sampleOpps[0], '2026-12-02T10:00:00Z');
+  tracked = trackOpportunity(tracked, sampleOpps[0], '2026-12-02T10:05:00Z'); // idempotent
+  assert.equal(tracked.length, 1);
+  assert.equal(tracked[0].column, 'Saved');
+
+  tracked = moveTrackedOpportunity(tracked, 'opp-1', 'Interview');
+  tracked = updateTrackedNote(tracked, 'opp-1', 'Revised PostgreSQL locks');
+  tracked = updateTrackedReminder(tracked, 'opp-1', '2026-12-05');
+
+  const ref = new Date('2026-12-02T12:00:00Z');
+  const summary = summarizeTracker(tracked, ref);
+  assert.equal(summary.totalTracked, 1);
+  assert.equal(summary.countsByColumn.Interview, 1);
+  assert.equal(summary.dueSoonItems.length, 1);
+  assert.equal(summary.dueSoonItems[0].tracked.note, 'Revised PostgreSQL locks');
+
+  // Moving to Rejected removes it from dueSoonItems and activeCount
+  tracked = moveTrackedOpportunity(tracked, 'opp-1', 'Rejected');
+  const afterReject = summarizeTracker(tracked, ref);
+  assert.equal(afterReject.activeCount, 0);
+  assert.equal(afterReject.dueSoonItems.length, 0);
+
+  tracked = removeTrackedOpportunity(tracked, 'opp-1');
+  assert.equal(tracked.length, 0);
 });
 
 test('formatting and tier helpers behave predictably', () => {
@@ -156,3 +277,23 @@ test('formatting and tier helpers behave predictably', () => {
   assert.equal(getInitials('Aarav Sharma'), 'AS');
   assert.equal(getInitials('Riya'), 'RI');
 });
+
+test('haveProfileDiagnosticInputsChanged detects removed skills, role edits, and ignores name-only edits', () => {
+  const base = createDemoProfile();
+  assert.equal(haveProfileDiagnosticInputsChanged(null, base), true);
+  assert.equal(haveProfileDiagnosticInputsChanged(base, { ...base }), false);
+  assert.equal(haveProfileDiagnosticInputsChanged(base, { ...base, name: 'Aarav S.' }), false);
+
+  const removedSkill = {
+    ...base,
+    currentSkills: base.currentSkills.slice(0, 2),
+  };
+  assert.equal(haveProfileDiagnosticInputsChanged(base, removedSkill), true);
+
+  const changedRole = {
+    ...base,
+    targetRole: 'Data Engineer',
+  };
+  assert.equal(haveProfileDiagnosticInputsChanged(base, changedRole), true);
+});
+

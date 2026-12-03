@@ -50,9 +50,43 @@ export interface SkillGapAnalysis {
   plan: PlanDayItem[];
 }
 
+export type OpportunityType = 'internship' | 'job' | 'hackathon';
+
+export interface OpportunityBase {
+  id: string;
+  title: string;
+  organization: string;
+  type: OpportunityType;
+  link: string;
+  deadline: string | null;
+  eligibility: string;
+  skills: string[];
+}
+
+export interface RankedOpportunity extends OpportunityBase {
+  match_score: number;
+  reason: string;
+  missing_skills: string[];
+  source: 'google-search' | 'fallback';
+}
+
+export type TrackerColumn = 'Saved' | 'Applied' | 'Interview' | 'Offer' | 'Rejected';
+
+export interface TrackedOpportunity {
+  id: string;
+  opportunity: RankedOpportunity;
+  column: TrackerColumn;
+  note: string;
+  reminderDate: string;
+  trackedAt: string;
+}
+
 export interface CareerOSPersistedState {
   profile: StudentProfile | null;
   analysis: SkillGapAnalysis | null;
   completedDays: number[];
+  opportunities: RankedOpportunity[];
+  opportunitiesSource: 'google-search' | 'fallback' | null;
+  trackedOpportunities: TrackedOpportunity[];
   updatedAt: string | null;
 }

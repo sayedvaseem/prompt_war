@@ -1,10 +1,14 @@
 import type {
   CareerOSPersistedState,
   CompanyType,
+  OpportunityType,
   PlanDayItem,
+  RankedOpportunity,
   SkillGapAnalysis,
   StudentProfile,
   StudentProject,
+  TrackedOpportunity,
+  TrackerColumn,
 } from '../types/career';
 
 export const STORAGE_KEY = 'careeros_state_v1';
@@ -145,6 +149,49 @@ export function normalizeProfile(profile: StudentProfile): StudentProfile {
   };
 }
 
+export function haveProfileDiagnosticInputsChanged(
+  prev: StudentProfile | null,
+  next: StudentProfile
+): boolean {
+  if (!prev) return true;
+  const a = normalizeProfile(prev);
+  const b = normalizeProfile(next);
+
+  if (
+    a.degreeBranch !== b.degreeBranch ||
+    a.graduationMonth !== b.graduationMonth ||
+    a.graduationYear !== b.graduationYear ||
+    a.targetRole !== b.targetRole ||
+    a.targetCompanyType !== b.targetCompanyType ||
+    a.hoursPerWeek !== b.hoursPerWeek
+  ) {
+    return true;
+  }
+
+  if (a.currentSkills.length !== b.currentSkills.length) {
+    return true;
+  }
+  const prevSkills = a.currentSkills.map((s) => s.toLowerCase()).sort();
+  const nextSkills = b.currentSkills.map((s) => s.toLowerCase()).sort();
+  for (let i = 0; i < prevSkills.length; i++) {
+    if (prevSkills[i] !== nextSkills[i]) return true;
+  }
+
+  if (a.projects.length !== b.projects.length) {
+    return true;
+  }
+  for (let i = 0; i < a.projects.length; i++) {
+    if (
+      a.projects[i].title !== b.projects[i].title ||
+      a.projects[i].description !== b.projects[i].description
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 export function addSkillChip(existing: string[], candidate: string): string[] {
   const trimmed = candidate.trim();
   if (!trimmed) return existing;
@@ -280,11 +327,214 @@ export function formatMinutes(minutes: number): string {
   return rem === 0 ? `${hrs}h` : `${hrs}h ${rem}m`;
 }
 
+export const TRACKER_COLUMNS: readonly TrackerColumn[] = [
+  'Saved',
+  'Applied',
+  'Interview',
+  'Offer',
+  'Rejected',
+] as const;
+
+export const OPPORTUNITY_TYPE_LABELS: Record<OpportunityType, string> = {
+  internship: 'Internship',
+  job: 'Job',
+  hackathon: 'Hackathon',
+};
+
+export interface DeadlineStatus {
+  label: string;
+  daysRemaining: number | null;
+  isDueSoon: boolean;
+  isPast: boolean;
+}
+
+export function getDeadlineStatus(
+  deadline: string | null | undefined,
+  referenceDate: Date = new Date()
+): DeadlineStatus {
+  if (!deadline || !deadline.trim()) {
+    return {
+      label: 'Check official page',
+      daysRemaining: null,
+      isDueSoon: false,
+      isPast: false,
+    };
+  }
+
+  const parsed = Date.parse(deadline.trim());
+  if (Number.isNaN(parsed)) {
+    return {
+      label: 'Check official page',
+      daysRemaining: null,
+      isDueSoon: false,
+      isPast: false,
+    };
+  }
+
+  const targetDate = new Date(parsed);
+  const utcTarget = Date.UTC(
+    targetDate.getUTCFullYear(),
+    targetDate.getUTCMonth(),
+    targetDate.getUTCDate()
+  );
+  const utcToday = Date.UTC(
+    referenceDate.getUTCFullYear(),
+    referenceDate.getUTCMonth(),
+    referenceDate.getUTCDate()
+  );
+
+  const daysRemaining = Math.round((utcTarget - utcToday) / (1000 * 60 * 60 * 24));
+
+  if (daysRemaining < 0) {
+    return {
+      label: 'Deadline passed',
+      daysRemaining,
+      isDueSoon: false,
+      isPast: true,
+    };
+  }
+
+  if (daysRemaining === 0) {
+    return {
+      label: 'Due today',
+      daysRemaining: 0,
+      isDueSoon: true,
+      isPast: false,
+    };
+  }
+
+  if (daysRemaining === 1) {
+    return {
+      label: '1 day left',
+      daysRemaining: 1,
+      isDueSoon: true,
+      isPast: false,
+    };
+  }
+
+  return {
+    label: `${daysRemaining} days left`,
+    daysRemaining,
+    isDueSoon: daysRemaining <= 7,
+    isPast: false,
+  };
+}
+
+export function filterOpportunitiesByType(
+  items: RankedOpportunity[],
+  filter: 'all' | OpportunityType
+): RankedOpportunity[] {
+  if (filter === 'all') return items;
+  return items.filter((item) => item.type === filter);
+}
+
+export function trackOpportunity(
+  existing: TrackedOpportunity[],
+  opportunity: RankedOpportunity,
+  nowIso: string = new Date().toISOString()
+): TrackedOpportunity[] {
+  if (existing.some((item) => item.id === opportunity.id)) {
+    return existing;
+  }
+  return [
+    {
+      id: opportunity.id,
+      opportunity,
+      column: 'Saved',
+      note: '',
+      reminderDate: '',
+      trackedAt: nowIso,
+    },
+    ...existing,
+  ];
+}
+
+export function moveTrackedOpportunity(
+  existing: TrackedOpportunity[],
+  id: string,
+  column: TrackerColumn
+): TrackedOpportunity[] {
+  return existing.map((item) => (item.id === id ? { ...item, column } : item));
+}
+
+export function updateTrackedNote(
+  existing: TrackedOpportunity[],
+  id: string,
+  note: string
+): TrackedOpportunity[] {
+  return existing.map((item) => (item.id === id ? { ...item, note } : item));
+}
+
+export function updateTrackedReminder(
+  existing: TrackedOpportunity[],
+  id: string,
+  reminderDate: string
+): TrackedOpportunity[] {
+  return existing.map((item) => (item.id === id ? { ...item, reminderDate } : item));
+}
+
+export function removeTrackedOpportunity(
+  existing: TrackedOpportunity[],
+  id: string
+): TrackedOpportunity[] {
+  return existing.filter((item) => item.id !== id);
+}
+
+export interface TrackerSummary {
+  totalTracked: number;
+  activeCount: number;
+  countsByColumn: Record<TrackerColumn, number>;
+  dueSoonItems: Array<{
+    tracked: TrackedOpportunity;
+    deadlineStatus: DeadlineStatus;
+    reminderStatus: DeadlineStatus;
+  }>;
+}
+
+export function summarizeTracker(
+  tracked: TrackedOpportunity[],
+  referenceDate: Date = new Date()
+): TrackerSummary {
+  const countsByColumn: Record<TrackerColumn, number> = {
+    Saved: 0,
+    Applied: 0,
+    Interview: 0,
+    Offer: 0,
+    Rejected: 0,
+  };
+
+  const dueSoonItems: TrackerSummary['dueSoonItems'] = [];
+
+  for (const item of tracked) {
+    if (item.column in countsByColumn) {
+      countsByColumn[item.column] += 1;
+    }
+
+    if (item.column !== 'Rejected') {
+      const deadlineStatus = getDeadlineStatus(item.opportunity.deadline, referenceDate);
+      const reminderStatus = getDeadlineStatus(item.reminderDate || null, referenceDate);
+      if (deadlineStatus.isDueSoon || reminderStatus.isDueSoon) {
+        dueSoonItems.push({ tracked: item, deadlineStatus, reminderStatus });
+      }
+    }
+  }
+
+  return {
+    totalTracked: tracked.length,
+    activeCount: tracked.length - countsByColumn.Rejected,
+    countsByColumn,
+    dueSoonItems,
+  };
+}
+
 export function parsePersistedState(raw: string | null): CareerOSPersistedState {
   const fallback: CareerOSPersistedState = {
     profile: null,
     analysis: null,
     completedDays: [],
+    opportunities: [],
+    opportunitiesSource: null,
+    trackedOpportunities: [],
     updatedAt: null,
   };
 
@@ -311,9 +561,44 @@ export function parsePersistedState(raw: string | null): CareerOSPersistedState 
       ? parsed.completedDays.filter((d): d is number => typeof d === 'number' && Number.isInteger(d))
       : [];
 
+    const opportunities = Array.isArray(parsed.opportunities)
+      ? parsed.opportunities.filter(
+          (o): o is RankedOpportunity =>
+            Boolean(o) &&
+            typeof o === 'object' &&
+            typeof o.id === 'string' &&
+            typeof o.title === 'string' &&
+            typeof o.match_score === 'number'
+        )
+      : [];
+
+    const opportunitiesSource =
+      parsed.opportunitiesSource === 'google-search' || parsed.opportunitiesSource === 'fallback'
+        ? parsed.opportunitiesSource
+        : null;
+
+    const trackedOpportunities = Array.isArray(parsed.trackedOpportunities)
+      ? parsed.trackedOpportunities.filter(
+          (t): t is TrackedOpportunity =>
+            Boolean(t) &&
+            typeof t === 'object' &&
+            typeof t.id === 'string' &&
+            Boolean(t.opportunity) &&
+            TRACKER_COLUMNS.includes(t.column)
+        )
+      : [];
+
     const updatedAt = typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null;
 
-    return { profile, analysis, completedDays, updatedAt };
+    return {
+      profile,
+      analysis,
+      completedDays,
+      opportunities,
+      opportunitiesSource,
+      trackedOpportunities,
+      updatedAt,
+    };
   } catch {
     return fallback;
   }

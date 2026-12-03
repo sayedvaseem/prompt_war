@@ -1,19 +1,25 @@
-import { ArrowRight, CheckCircle2, Compass, RefreshCw } from 'lucide-react';
-import type { SkillGapAnalysis, StudentProfile, TabId } from '../types/career';
+import { AlertCircle, ArrowRight, Briefcase, CheckCircle2, Clock, Compass, Loader2, RefreshCw } from 'lucide-react';
+import type { SkillGapAnalysis, StudentProfile, TabId, TrackedOpportunity } from '../types/career';
 import {
   calculatePlanProgress,
   COMPANY_TYPE_LABELS,
   deriveNextBestAction,
   formatMinutes,
   getReadinessTier,
+  summarizeTracker,
+  TRACKER_COLUMNS,
 } from '../utils/careerLogic';
 
 interface DashboardViewProps {
   profile: StudentProfile;
   analysis: SkillGapAnalysis | null;
   completedDays: number[];
+  trackedOpportunities: TrackedOpportunity[];
+  isLoading: boolean;
+  errorMessage: string | null;
   onToggleDay: (day: number) => void;
   onNavigateTab: (tab: TabId) => void;
+  onOpenTracker: () => void;
   onRunAnalysis: () => void;
   onEditProfile: () => void;
 }
@@ -22,13 +28,18 @@ export function DashboardView({
   profile,
   analysis,
   completedDays,
+  trackedOpportunities,
+  isLoading,
+  errorMessage,
   onToggleDay,
   onNavigateTab,
+  onOpenTracker,
   onRunAnalysis,
   onEditProfile,
 }: DashboardViewProps) {
   const progress = calculatePlanProgress(analysis?.plan ?? [], completedDays);
   const nextAction = deriveNextBestAction(profile, analysis, completedDays);
+  const trackerSummary = summarizeTracker(trackedOpportunities);
   const score = analysis?.readiness_score ?? null;
   const tier = score !== null ? getReadinessTier(score) : null;
 
@@ -69,6 +80,34 @@ export function DashboardView({
         </p>
       </section>
 
+      {/* Error Banner when diagnostic fails */}
+      {errorMessage && !isLoading && (
+        <section
+          role="alert"
+          className="rounded-2xl border border-rose-200 bg-rose-50/80 p-5"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" aria-hidden="true" />
+              <div>
+                <h2 className="font-display text-sm font-semibold text-rose-950">
+                  Couldn&apos;t load readiness score and skill gap
+                </h2>
+                <p className="mt-0.5 text-sm text-rose-800">{errorMessage}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onRunAnalysis}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-rose-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-rose-800 whitespace-nowrap shrink-0"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              Retry Analysis
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* Top Two Metric Cards: Readiness Score + Plan Progress */}
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Readiness Score Card */}
@@ -77,14 +116,27 @@ export function DashboardView({
             <h2 className="font-display text-base font-semibold text-slate-900">
               Readiness Score
             </h2>
-            {tier && (
-              <span className={`text-xs font-semibold ${tierTextClass}`}>
-                {tier.label}
+            {isLoading ? (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                Analyzing
               </span>
+            ) : (
+              tier && (
+                <span className={`text-xs font-semibold ${tierTextClass}`}>
+                  {tier.label}
+                </span>
+              )
             )}
           </div>
 
-          {analysis && score !== null ? (
+          {isLoading && !analysis ? (
+            <div className="mt-5 space-y-3" aria-busy="true">
+              <div className="h-9 w-24 rounded-lg bg-slate-200 animate-pulse" />
+              <div className="h-4 w-full rounded bg-slate-100 animate-pulse" />
+              <div className="h-4 w-4/5 rounded bg-slate-100 animate-pulse" />
+            </div>
+          ) : analysis && score !== null ? (
             <div className="mt-5 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-5">
               <div className="relative h-24 w-24 shrink-0">
                 <svg
@@ -276,10 +328,20 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={onRunAnalysis}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 whitespace-nowrap"
+                disabled={isLoading}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap"
               >
-                <Compass className="h-4 w-4" aria-hidden="true" />
-                Generate Skill Gap &amp; Plan
+                {isLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Generating Plan...
+                  </>
+                ) : (
+                  <>
+                    <Compass className="h-4 w-4" aria-hidden="true" />
+                    Generate Skill Gap &amp; Plan
+                  </>
+                )}
               </button>
             )}
 
@@ -287,14 +349,124 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={onRunAnalysis}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 whitespace-nowrap"
+                disabled={isLoading}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap"
               >
-                <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                Regenerate Roadmap
+                <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                {isLoading ? 'Regenerating...' : 'Regenerate Roadmap'}
               </button>
             )}
           </div>
         </div>
+      </section>
+
+      {/* Application Tracker Status */}
+      <section
+        aria-labelledby="tracker-status-heading"
+        className="rounded-2xl border border-slate-200 bg-white p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex items-center gap-2.5">
+            <Briefcase className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            <div>
+              <h2
+                id="tracker-status-heading"
+                className="font-display text-base font-semibold text-slate-900"
+              >
+                Application Tracker
+              </h2>
+              <p className="text-xs text-slate-500 tabular-nums">
+                {trackerSummary.totalTracked === 0
+                  ? 'No opportunities tracked yet'
+                  : `${trackerSummary.activeCount} active across ${trackerSummary.totalTracked} tracked`}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => onNavigateTab('opportunities')}
+              className="text-xs font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap"
+            >
+              Discover
+            </button>
+            <button
+              type="button"
+              onClick={onOpenTracker}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 whitespace-nowrap"
+            >
+              Open Tracker
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {TRACKER_COLUMNS.map((column) => (
+            <div
+              key={column}
+              data-testid={`dashboard-tracker-${column.toLowerCase()}`}
+              className="rounded-xl border border-slate-100 bg-slate-50/75 px-3.5 py-2.5"
+            >
+              <p className="text-xs text-slate-500">{column}</p>
+              <p className="mt-0.5 font-display text-xl font-bold text-slate-900 tabular-nums">
+                {trackerSummary.countsByColumn[column]}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        {trackerSummary.dueSoonItems.length > 0 ? (
+          <div className="mt-4 border-t border-slate-100 pt-4">
+            <h3 className="flex items-center gap-1.5 text-xs font-semibold text-amber-800">
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              Due within 7 days ({trackerSummary.dueSoonItems.length})
+            </h3>
+            <ul className="mt-2.5 divide-y divide-slate-100">
+              {trackerSummary.dueSoonItems.slice(0, 3).map(({ tracked, deadlineStatus, reminderStatus }) => {
+                const detailLabel = deadlineStatus.isDueSoon
+                  ? `Deadline: ${deadlineStatus.label}`
+                  : `Reminder: ${reminderStatus.label}`;
+                return (
+                  <li
+                    key={tracked.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-semibold text-slate-900">
+                        {tracked.opportunity.title}
+                      </span>
+                      <span aria-hidden="true" className="mx-1.5 text-slate-300">·</span>
+                      <span className="text-slate-600">{tracked.opportunity.organization}</span>
+                      <span aria-hidden="true" className="mx-1.5 text-slate-300">·</span>
+                      <span className="text-xs font-medium text-slate-500">{tracked.column}</span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 tabular-nums">
+                      {detailLabel} · Due soon
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : (
+          trackerSummary.totalTracked === 0 && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+              <p className="text-xs text-slate-600">
+                Track internships, jobs, and hackathons to follow deadlines and interview stages here.
+              </p>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('opportunities')}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700"
+              >
+                Browse matched opportunities
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )
+        )}
       </section>
 
       {/* Grounded Profile Context */}
