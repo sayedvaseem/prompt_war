@@ -109,21 +109,18 @@ export function OpportunitiesView({
   }, [trackedOpportunities]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-7">
       {/* Page Header */}
-      <section className="flex flex-col gap-4 border-b border-[#E4E6EB] pb-4 sm:flex-row sm:items-end sm:justify-between">
+      <section className="flex flex-col gap-4 border-b border-[#E5E7EB] pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#6B7280]">
-            Roles &amp; Applications
-          </p>
-          <h1 className="mt-1 font-display text-2xl font-bold leading-tight tracking-tight text-[#111318] sm:text-[28px] text-balance">
+          <h1 className="font-display text-3xl font-bold leading-tight text-[#111318] sm:text-[34px] text-balance">
             Opportunities &amp; Tracker
           </h1>
-          <p className="mt-1 text-[13px] text-[#525866]">
+          <p className="mt-1 text-[13px] text-[#4B5563]">
             Matched for {profile.targetRole}
             {opportunitiesSource && (
               <>
-                <span aria-hidden="true" className="mx-2 text-[#D4D8E0]">/</span>
+                <span aria-hidden="true" className="mx-2 text-[#D1D5DB]">·</span>
                 <span>
                   {opportunitiesSource === 'google-search'
                     ? 'Google Search grounded'
@@ -139,7 +136,7 @@ export function OpportunitiesView({
           <div
             role="tablist"
             aria-label="Opportunities views"
-            className="inline-flex rounded-md border border-[#E4E6EB] bg-white p-0.5"
+            className="inline-flex rounded-md border border-[#E5E7EB] bg-[#F7F8FA] p-0.5"
           >
             <button
               type="button"
@@ -149,7 +146,7 @@ export function OpportunitiesView({
               className={`min-h-[36px] rounded-[4px] px-3 py-1 text-[13px] transition-colors whitespace-nowrap ${
                 subView === 'discover'
                   ? 'bg-[#111318] font-semibold text-white'
-                  : 'font-medium text-[#525866] hover:text-[#111318]'
+                  : 'font-medium text-[#4B5563] hover:text-[#111318]'
               }`}
             >
               Discover ({opportunities.length})
@@ -162,7 +159,7 @@ export function OpportunitiesView({
               className={`min-h-[36px] rounded-[4px] px-3 py-1 text-[13px] transition-colors whitespace-nowrap ${
                 subView === 'tracker'
                   ? 'bg-[#111318] font-semibold text-white'
-                  : 'font-medium text-[#525866] hover:text-[#111318]'
+                  : 'font-medium text-[#4B5563] hover:text-[#111318]'
               }`}
             >
               Tracker ({trackedOpportunities.length})
@@ -186,11 +183,11 @@ export function OpportunitiesView({
 
       {/* DISCOVER VIEW */}
       {subView === 'discover' && (
-        <div className="space-y-4">
-          {/* Filter Bar (clean hairline tabs, zero candy pills) */}
+        <div className="space-y-5">
+          {/* Type Filter Strip */}
           <section
             aria-label="Filter opportunities by type"
-            className="flex flex-wrap items-center gap-1.5"
+            className="flex flex-wrap items-center gap-2"
           >
             {FILTER_OPTIONS.map((option) => {
               const active = typeFilter === option.id;
@@ -203,13 +200,13 @@ export function OpportunitiesView({
                   className={`min-h-[38px] rounded-md border px-3.5 py-1.5 text-[13px] transition-colors whitespace-nowrap ${
                     active
                       ? 'border-[#111318] bg-[#111318] font-semibold text-white'
-                      : 'border-[#E4E6EB] bg-white font-medium text-[#525866] hover:border-[#C8CDD5] hover:text-[#111318]'
+                      : 'border-[#E5E7EB] bg-white font-medium text-[#4B5563] hover:border-[#9CA3AF] hover:text-[#111318]'
                   }`}
                 >
                   {option.label}
                   <span
-                    className={`ml-1.5 font-mono text-xs tabular-nums ${
-                      active ? 'text-white/80' : 'text-[#6B7280]'
+                    className={`ml-1.5 text-xs tabular-nums ${
+                      active ? 'text-white/85' : 'text-[#4B5563]'
                     }`}
                   >
                     {countsByType[option.id]}
@@ -223,7 +220,7 @@ export function OpportunitiesView({
           {errorMessage && !isLoading && (
             <section
               role="alert"
-              className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-4"
+              className="rounded-md border border-[#FECACA] bg-[#FEF2F2] p-4"
             >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-start gap-3">
@@ -252,16 +249,16 @@ export function OpportunitiesView({
             <div
               aria-busy="true"
               aria-label="Searching and ranking opportunities"
-              className="divide-y divide-[#E4E6EB] rounded-lg border border-[#E4E6EB] bg-white"
+              className="divide-y divide-[#E5E7EB] border-y border-[#E5E7EB]"
             >
               {[1, 2, 3, 4].map((n) => (
-                <div key={n} className="p-5 space-y-3">
+                <div key={n} className="py-5 space-y-3">
                   <div className="flex items-center justify-between gap-3">
-                    <div className="h-5 w-1/2 rounded bg-[#EFF1F3] animate-pulse" />
-                    <div className="h-4 w-24 rounded bg-[#F6F7F8] animate-pulse" />
+                    <div className="h-5 w-1/2 rounded bg-[#ECEEF2] animate-pulse" />
+                    <div className="h-4 w-24 rounded bg-[#F7F8FA] animate-pulse" />
                   </div>
-                  <div className="h-4 w-5/6 rounded bg-[#F6F7F8] animate-pulse" />
-                  <div className="h-4 w-2/3 rounded bg-[#F6F7F8] animate-pulse" />
+                  <div className="h-4 w-5/6 rounded bg-[#F7F8FA] animate-pulse" />
+                  <div className="h-4 w-2/3 rounded bg-[#F7F8FA] animate-pulse" />
                 </div>
               ))}
             </div>
@@ -269,12 +266,12 @@ export function OpportunitiesView({
 
           {/* Empty State */}
           {!isLoading && !errorMessage && opportunities.length === 0 && (
-            <section className="rounded-lg border border-[#E4E6EB] bg-white p-8 text-center">
+            <section className="border-y border-[#E5E7EB] py-12 text-center">
               <div className="mx-auto max-w-md space-y-3">
                 <h2 className="font-display text-lg font-bold text-[#111318]">
                   Find open roles &amp; hackathons
                 </h2>
-                <p className="text-sm text-[#525866]">
+                <p className="text-sm text-[#4B5563]">
                   Search current internships, entry-level roles, and hackathons relevant to{' '}
                   {profile.targetRole} and rank them against your skills.
                 </p>
@@ -289,65 +286,66 @@ export function OpportunitiesView({
             </section>
           )}
 
-          {/* Ranked Opportunities Editorial Ledger (replaces equal 2-col card grid) */}
+          {/* Open-Canvas Ranked Ledger */}
           {!isLoading && opportunities.length > 0 && (
             <>
               {filteredOpportunities.length === 0 ? (
-                <section className="rounded-lg border border-[#E4E6EB] bg-white p-8 text-center">
-                  <p className="text-sm text-[#525866]">
+                <section className="border-y border-[#E5E7EB] py-10 text-center">
+                  <p className="text-sm text-[#4B5563]">
                     No {OPPORTUNITY_TYPE_LABELS[typeFilter as OpportunityType].toLowerCase()} opportunities in the current results.
                   </p>
                 </section>
               ) : (
-                <div className="divide-y divide-[#E4E6EB] rounded-lg border border-[#E4E6EB] bg-white">
+                <div className="divide-y divide-[#E5E7EB] border-y border-[#E5E7EB]">
                   {filteredOpportunities.map((item, idx) => {
                     const deadlineStatus = getDeadlineStatus(item.deadline);
                     const trackedEntry = trackedById.get(item.id);
                     const scoreTextClass =
                       item.match_score >= 75
-                        ? 'text-[#15803D]'
+                        ? 'text-[#0D665F]'
                         : item.match_score >= 50
-                          ? 'text-[#0D665F]'
-                          : 'text-[#525866]';
+                          ? 'text-[#111318]'
+                          : 'text-[#4B5563]';
 
                     const deadlineTextClass = deadlineStatus.isDueSoon
                       ? 'text-[#B45309]'
                       : deadlineStatus.isPast
                         ? 'text-[#B91C1C]'
-                        : 'text-[#525866]';
+                        : 'text-[#4B5563]';
 
                     return (
                       <article
                         key={item.id}
                         data-testid="opportunity-card"
-                        className={`grid grid-cols-1 gap-4 p-5 sm:px-6 md:grid-cols-[1fr_210px] md:gap-6 ${
-                          idx === 0 && typeFilter === 'all' ? 'bg-[#FAFAFB]' : 'bg-white'
+                        className={`grid grid-cols-1 gap-5 py-6 md:grid-cols-[1fr_205px] md:gap-8 ${
+                          idx === 0 && typeFilter === 'all' ? 'bg-[#F7F8FA] px-4 -mx-4 sm:px-6 sm:-mx-6 rounded-md' : ''
                         }`}
                       >
-                        {/* Left Primary Info */}
+                        {/* Left Primary Details */}
                         <div className="min-w-0 space-y-2.5">
-                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs">
-                            <span className="font-mono text-[11px] text-[#6B7280] tabular-nums">
-                              #{String(idx + 1).padStart(2, '0')}
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13px]">
+                            <span className="font-semibold text-[#4B5563] tabular-nums">
+                              {String(idx + 1).padStart(2, '0')}
                             </span>
+                            <span aria-hidden="true" className="text-[#D1D5DB]">·</span>
                             <span className="font-semibold text-[#111318]">
                               {item.organization}
                             </span>
-                            <span aria-hidden="true" className="text-[#D4D8E0]">·</span>
-                            <span className="text-[#525866]">
+                            <span aria-hidden="true" className="text-[#D1D5DB]">·</span>
+                            <span className="text-[#4B5563]">
                               {OPPORTUNITY_TYPE_LABELS[item.type]}
                             </span>
                           </div>
 
-                          <h2 className="font-display text-[17px] font-bold leading-snug text-[#111318]">
+                          <h2 className="font-display text-xl font-bold leading-snug text-[#111318]">
                             {item.title}
                           </h2>
 
-                          <p className="text-[13.5px] leading-relaxed text-[#525866]">
+                          <p className="text-sm leading-relaxed text-[#4B5563]">
                             {item.reason}
                           </p>
 
-                          <div className="space-y-1 pt-1 text-xs text-[#525866]">
+                          <div className="space-y-1 pt-1 text-[13px] text-[#4B5563]">
                             <p>
                               <span className="font-semibold text-[#111318]">Eligibility:</span>{' '}
                               {item.eligibility}
@@ -365,12 +363,12 @@ export function OpportunitiesView({
                           </div>
                         </div>
 
-                        {/* Right Telemetry & Actions Rail */}
-                        <div className="flex flex-col justify-between gap-4 border-t border-[#EFF1F3] pt-3 md:border-l md:border-t-0 md:pl-5 md:pt-0">
+                        {/* Right Score & Action Column */}
+                        <div className="flex flex-col justify-between gap-4 border-t border-[#E5E7EB] pt-3.5 md:border-l md:border-t-0 md:pl-6 md:pt-0">
                           <div className="space-y-1.5">
                             <div
                               data-testid="match-score"
-                              className={`font-mono text-base font-bold tabular-nums ${scoreTextClass}`}
+                              className={`font-display text-lg font-bold tabular-nums ${scoreTextClass}`}
                             >
                               {item.match_score}% match
                             </div>
@@ -392,7 +390,7 @@ export function OpportunitiesView({
                               <button
                                 type="button"
                                 onClick={() => setSubView('tracker')}
-                                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-[#BBF7D0] bg-[#F0FDF4] px-3.5 py-2 text-xs font-semibold text-[#15803D] transition-colors hover:bg-[#DCFCE7] whitespace-nowrap"
+                                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-[#0D665F]/40 bg-[#F7F8FA] px-3.5 py-2 text-xs font-semibold text-[#0D665F] transition-colors hover:border-[#0D665F] whitespace-nowrap"
                               >
                                 <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
                                 Tracked ({trackedEntry.column})
@@ -401,7 +399,7 @@ export function OpportunitiesView({
                               <button
                                 type="button"
                                 onClick={() => onTrack(item)}
-                                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-[#D4D8E0] bg-white px-3.5 py-2 text-xs font-semibold text-[#111318] transition-colors hover:border-[#111318] hover:bg-[#F6F7F8] whitespace-nowrap"
+                                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-[#D1D5DB] bg-white px-3.5 py-2 text-xs font-semibold text-[#111318] transition-colors hover:border-[#111318] hover:bg-[#F7F8FA] whitespace-nowrap"
                               >
                                 <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
                                 Track
@@ -427,9 +425,9 @@ export function OpportunitiesView({
 
               {/* Search Grounding Citations when present */}
               {groundingLinks.length > 0 && (
-                <section className="rounded-lg border border-[#E4E6EB] bg-white px-5 py-4">
-                  <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.05em] text-[#6B7280]">
-                    Search Sources
+                <section className="pt-2">
+                  <h2 className="text-xs font-semibold text-[#4B5563]">
+                    Search sources
                   </h2>
                   <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
                     {groundingLinks.map((src) => (
@@ -453,12 +451,12 @@ export function OpportunitiesView({
         </div>
       )}
 
-      {/* TRACKER BOARD VIEW (unified 5-column pipeline with hairline dividers, zero card-within-card nesting) */}
+      {/* TRACKER BOARD VIEW */}
       {subView === 'tracker' && (
         <section aria-label="Application Tracker Board" className="space-y-4">
           {trackedOpportunities.length === 0 && (
-            <div className="rounded-lg border border-[#E4E6EB] bg-white p-6 text-center">
-              <p className="text-sm text-[#525866]">
+            <div className="border-y border-[#E5E7EB] py-8 text-center">
+              <p className="text-sm text-[#4B5563]">
                 No tracked opportunities yet. Switch to{' '}
                 <button
                   type="button"
@@ -472,7 +470,7 @@ export function OpportunitiesView({
             </div>
           )}
 
-          <div className="grid grid-cols-1 divide-y divide-[#E4E6EB] rounded-lg border border-[#E4E6EB] bg-white md:grid-cols-2 xl:grid-cols-5 xl:divide-x xl:divide-y-0">
+          <div className="grid grid-cols-1 divide-y divide-[#E5E7EB] rounded-md border border-[#E5E7EB] bg-white md:grid-cols-2 xl:grid-cols-5 xl:divide-x xl:divide-y-0">
             {TRACKER_COLUMNS.map((column) => {
               const items = groupedTracked[column];
               return (
@@ -481,21 +479,21 @@ export function OpportunitiesView({
                   data-testid={`tracker-col-${column.toLowerCase()}`}
                   className="flex flex-col"
                 >
-                  <div className="flex items-center justify-between border-b border-[#E4E6EB] bg-[#FAFAFB] px-3.5 py-2.5">
+                  <div className="flex items-center justify-between border-b border-[#E5E7EB] bg-[#F7F8FA] px-3.5 py-2.5">
                     <h2 className="font-display text-[13px] font-bold text-[#111318]">
                       {column}
                     </h2>
-                    <span className="font-mono text-xs font-semibold text-[#6B7280] tabular-nums">
+                    <span className="text-xs font-semibold text-[#4B5563] tabular-nums">
                       {items.length}
                     </span>
                   </div>
 
                   {items.length === 0 ? (
-                    <div className="flex min-h-[112px] items-center justify-center px-3 py-6 text-center text-xs text-[#9CA3AF]">
+                    <div className="flex min-h-[112px] items-center justify-center px-3 py-6 text-center text-xs text-[#4B5563]">
                       No items
                     </div>
                   ) : (
-                    <div className="divide-y divide-[#EFF1F3]">
+                    <div className="divide-y divide-[#E5E7EB]">
                       {items.map((tracked) => {
                         const deadlineStatus = getDeadlineStatus(tracked.opportunity.deadline);
                         const reminderStatus = getDeadlineStatus(tracked.reminderDate || null);
@@ -511,22 +509,22 @@ export function OpportunitiesView({
                           >
                             <div className="space-y-1">
                               <div className="flex items-baseline justify-between gap-2">
-                                <p className="text-xs font-medium text-[#525866]">
+                                <p className="text-xs font-medium text-[#4B5563]">
                                   {tracked.opportunity.organization}
                                 </p>
                                 {isDueSoon && (
                                   <span
                                     data-testid="due-soon-badge"
-                                    className="shrink-0 font-mono text-[11px] font-semibold text-[#B45309]"
+                                    className="shrink-0 text-[11px] font-semibold text-[#B45309]"
                                   >
                                     Due soon
                                   </span>
                                 )}
                               </div>
-                              <h3 className="font-display text-[13.5px] font-bold leading-snug text-[#111318]">
+                              <h3 className="font-display text-[14px] font-bold leading-snug text-[#111318]">
                                 {tracked.opportunity.title}
                               </h3>
-                              <p className="font-mono text-[11px] text-[#6B7280] tabular-nums">
+                              <p className="text-xs text-[#4B5563] tabular-nums">
                                 Deadline: {deadlineStatus.label}
                               </p>
                             </div>
@@ -535,7 +533,7 @@ export function OpportunitiesView({
                             <div className="space-y-1">
                               <label
                                 htmlFor={`stage-${tracked.id}`}
-                                className="block text-[11px] font-medium text-[#6B7280]"
+                                className="block text-[11px] font-medium text-[#4B5563]"
                               >
                                 Stage
                               </label>
@@ -545,7 +543,7 @@ export function OpportunitiesView({
                                 onChange={(e) =>
                                   onMoveColumn(tracked.id, e.target.value as TrackerColumn)
                                 }
-                                className="min-h-[38px] w-full rounded-md border border-[#D4D8E0] bg-white px-2.5 py-1 text-xs font-medium text-[#111318] focus:border-[#0D665F] focus:outline-none"
+                                className="min-h-[38px] w-full rounded-md border border-[#D1D5DB] bg-white px-2.5 py-1 text-xs font-medium text-[#111318] focus:border-[#0D665F] focus:outline-none"
                               >
                                 {TRACKER_COLUMNS.map((col) => (
                                   <option key={col} value={col}>
@@ -559,7 +557,7 @@ export function OpportunitiesView({
                             <div className="space-y-1">
                               <label
                                 htmlFor={`reminder-${tracked.id}`}
-                                className="flex items-center gap-1 text-[11px] font-medium text-[#6B7280]"
+                                className="flex items-center gap-1 text-[11px] font-medium text-[#4B5563]"
                               >
                                 <Calendar className="h-3 w-3" aria-hidden="true" />
                                 Reminder date
@@ -571,7 +569,7 @@ export function OpportunitiesView({
                                 onChange={(e) =>
                                   onUpdateReminder(tracked.id, e.target.value)
                                 }
-                                className="min-h-[38px] w-full rounded-md border border-[#D4D8E0] bg-white px-2.5 py-1 text-xs text-[#111318] focus:border-[#0D665F] focus:outline-none"
+                                className="min-h-[38px] w-full rounded-md border border-[#D1D5DB] bg-white px-2.5 py-1 text-xs text-[#111318] focus:border-[#0D665F] focus:outline-none"
                               />
                             </div>
 
@@ -579,7 +577,7 @@ export function OpportunitiesView({
                             <div className="space-y-1">
                               <label
                                 htmlFor={`note-${tracked.id}`}
-                                className="block text-[11px] font-medium text-[#6B7280]"
+                                className="block text-[11px] font-medium text-[#4B5563]"
                               >
                                 Note
                               </label>
@@ -589,7 +587,7 @@ export function OpportunitiesView({
                                 value={tracked.note}
                                 onChange={(e) => onUpdateNote(tracked.id, e.target.value)}
                                 placeholder="Referral, prep focus, round notes..."
-                                className="w-full resize-none rounded-md border border-[#D4D8E0] bg-white px-2.5 py-1.5 text-xs text-[#111318] placeholder:text-[#9CA3AF] focus:border-[#0D665F] focus:outline-none"
+                                className="w-full resize-none rounded-md border border-[#D1D5DB] bg-white px-2.5 py-1.5 text-xs text-[#111318] placeholder:text-[#6B7280] focus:border-[#0D665F] focus:outline-none"
                               />
                             </div>
 
@@ -608,7 +606,7 @@ export function OpportunitiesView({
                                 type="button"
                                 onClick={() => onRemoveTracked(tracked.id)}
                                 aria-label={`Remove ${tracked.opportunity.title} from tracker`}
-                                className="inline-flex min-h-[34px] items-center gap-1 rounded-[4px] px-2 py-1 text-xs font-medium text-[#6B7280] transition-colors hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
+                                className="inline-flex min-h-[34px] items-center gap-1 rounded-[4px] px-2 py-1 text-xs font-medium text-[#4B5563] transition-colors hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
                               >
                                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                                 Remove

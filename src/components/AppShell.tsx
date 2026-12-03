@@ -32,27 +32,23 @@ export function AppShell({
   const initials = getInitials(profile.name);
 
   return (
-    <div className="min-h-screen bg-[#F6F7F8] text-[#111318] pb-20 md:pb-12">
-      {/* Top Bar: strict 3-zone structure on desktop, compact bar on mobile */}
-      <header className="sticky top-0 z-30 h-14 border-b border-[#E4E6EB] bg-white">
-        <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-6 px-4 sm:px-6">
-          {/* Zone 1: Brand wordmark */}
+    <div className="min-h-screen bg-white text-[#111318] pb-20 md:pb-14">
+      {/* Top Bar: 3-zone structure on desktop, compact bar on mobile */}
+      <header className="sticky top-0 z-30 h-14 border-b border-[#E5E7EB] bg-white/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
+          {/* Zone 1: Single-element display wordmark */}
           <a
             href="#dashboard"
             onClick={(e) => {
               e.preventDefault();
               onSelectTab('dashboard');
             }}
-            className="inline-flex items-center gap-2 font-display text-[17px] font-bold tracking-tight text-[#111318] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D665F]"
+            className="font-display text-[19px] font-bold tracking-tight text-[#111318] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D665F]"
           >
-            <span
-              aria-hidden="true"
-              className="inline-block h-2 w-2 rounded-[2px] bg-[#0D665F]"
-            />
             CareerOS
           </a>
 
-          {/* Zone 2: Desktop single-line nav */}
+          {/* Zone 2: Desktop single-line nav links */}
           <nav
             aria-label="Primary navigation"
             className="hidden md:flex h-full items-center gap-7"
@@ -65,10 +61,10 @@ export function AppShell({
                   type="button"
                   onClick={() => onSelectTab(item.id)}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative inline-flex h-full items-center text-[13.5px] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D665F] ${
+                  className={`relative inline-flex h-full items-center text-[14px] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D665F] ${
                     active
                       ? 'font-semibold text-[#111318]'
-                      : 'font-medium text-[#525866] hover:text-[#111318]'
+                      : 'font-medium text-[#4B5563] hover:text-[#111318]'
                   }`}
                 >
                   {item.label}
@@ -89,11 +85,11 @@ export function AppShell({
               type="button"
               onClick={onOpenProfile}
               aria-label={`Edit profile for ${profile.name}`}
-              className="inline-flex min-h-[36px] items-center gap-2 rounded-md border border-[#E4E6EB] bg-white px-2.5 py-1 text-[13px] font-medium text-[#111318] transition-colors hover:border-[#C8CDD5] hover:bg-[#F6F7F8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D665F] whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[36px] items-center gap-2 rounded-md border border-[#E5E7EB] bg-white px-2.5 py-1 text-[13px] font-medium text-[#111318] transition-colors hover:border-[#9CA3AF] hover:bg-[#F7F8FA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D665F] whitespace-nowrap shrink-0"
             >
               <span
                 aria-hidden="true"
-                className="inline-flex h-5 w-5 items-center justify-center rounded-[4px] bg-[#111318] font-mono text-[10px] font-semibold text-white"
+                className="inline-flex h-5 w-5 items-center justify-center rounded-[4px] bg-[#111318] text-[10px] font-semibold text-white tabular-nums"
               >
                 {initials}
               </span>
@@ -104,14 +100,14 @@ export function AppShell({
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
+      <main className="mx-auto max-w-6xl px-4 py-7 sm:px-6 lg:py-9">
         {children}
       </main>
 
       {/* Mobile Bottom Tab Bar (< md) */}
       <nav
         aria-label="Mobile bottom navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E4E6EB] bg-white/95 backdrop-blur-md md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E5E7EB] bg-white/95 backdrop-blur-md md:hidden"
       >
         <div className="grid h-[58px] grid-cols-4 items-center">
           {NAV_ITEMS.map((item) => {
@@ -124,7 +120,7 @@ export function AppShell({
                 onClick={() => onSelectTab(item.id)}
                 aria-current={active ? 'page' : undefined}
                 className={`relative flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 transition-colors ${
-                  active ? 'text-[#0D665F]' : 'text-[#525866] hover:text-[#111318]'
+                  active ? 'text-[#0D665F]' : 'text-[#4B5563] hover:text-[#111318]'
                 }`}
               >
                 {active && (

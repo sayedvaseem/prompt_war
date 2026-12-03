@@ -150,20 +150,17 @@ export function OnboardingForm({
   ).length;
 
   return (
-    <div className="min-h-screen bg-[#F6F7F8] px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
+    <div className="min-h-screen bg-white px-4 py-7 sm:px-6 lg:px-8 lg:py-10">
       <div className="mx-auto max-w-5xl">
         {/* Top bar */}
-        <header className="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-[#E4E6EB] pb-5">
+        <header className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E7EB] pb-5">
           <div>
-            <p className="inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#525866]">
-              <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-[1px] bg-[#0D665F]" />
-              CareerOS · Student Setup
-            </p>
-            <h1 className="mt-1.5 font-display text-2xl font-bold leading-tight tracking-tight text-[#111318] sm:text-3xl text-balance">
-              {isEditing ? 'Update student profile' : 'Configure placement profile'}
+            <p className="font-display text-sm font-bold text-[#0D665F]">CareerOS</p>
+            <h1 className="mt-1 font-display text-2xl font-bold leading-tight text-[#111318] sm:text-3xl text-balance">
+              {isEditing ? 'Update student profile' : 'Set up your placement profile'}
             </h1>
-            <p className="mt-1 text-sm text-[#525866]">
-              Your readiness score, skill gaps, and 14-day schedule are computed directly from these skills and projects.
+            <p className="mt-1 text-sm text-[#4B5563]">
+              Your readiness score, skill gaps, and 14-day schedule are built from these skills and projects.
             </p>
           </div>
 
@@ -171,7 +168,7 @@ export function OnboardingForm({
             <button
               type="button"
               onClick={handleLoadDemo}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-md border border-[#D4D8E0] bg-white px-3.5 py-2 text-[13px] font-medium text-[#111318] transition-colors hover:border-[#9CA3AF] hover:bg-[#F9FAFB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D665F] whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-md border border-[#D1D5DB] bg-white px-3.5 py-2 text-[13px] font-medium text-[#111318] transition-colors hover:border-[#9CA3AF] hover:bg-[#F7F8FA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D665F] whitespace-nowrap shrink-0"
             >
               <UserCheck className="h-4 w-4 text-[#0D665F]" aria-hidden="true" />
               Load demo student
@@ -180,7 +177,7 @@ export function OnboardingForm({
               <button
                 type="button"
                 onClick={onCancel}
-                className="inline-flex min-h-[40px] items-center rounded-md px-3.5 py-2 text-[13px] font-medium text-[#525866] transition-colors hover:bg-white hover:text-[#111318] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D665F] whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[40px] items-center rounded-md px-3.5 py-2 text-[13px] font-medium text-[#4B5563] transition-colors hover:bg-[#F7F8FA] hover:text-[#111318] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D665F] whitespace-nowrap shrink-0"
               >
                 Cancel
               </button>
@@ -188,22 +185,17 @@ export function OnboardingForm({
           </div>
         </header>
 
-        <div className="grid grid-cols-1 gap-7 lg:grid-cols-[1fr_300px] lg:items-start">
-          <form
-            onSubmit={handleSubmit}
-            noValidate
-            className="divide-y divide-[#E4E6EB] rounded-lg border border-[#E4E6EB] bg-white"
-          >
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_290px] lg:items-start">
+          <form onSubmit={handleSubmit} noValidate className="divide-y divide-[#E5E7EB]">
             {/* Section 1: Academic Identity */}
-            <section aria-labelledby="section-academics" className="p-5 sm:p-6 space-y-4">
+            <section aria-labelledby="section-academics" className="pb-7 space-y-4">
               <div className="flex items-baseline justify-between">
                 <h2
                   id="section-academics"
-                  className="font-display text-[15px] font-semibold text-[#111318]"
+                  className="font-display text-base font-bold text-[#111318]"
                 >
-                  Academic details
+                  01. Academic details
                 </h2>
-                <span className="font-mono text-[11px] text-[#6B7280]">01</span>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -223,7 +215,7 @@ export function OnboardingForm({
                       if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
                     }}
                     placeholder="e.g., Aarav Sharma"
-                    className="w-full min-h-[42px] rounded-md border border-[#D4D8E0] bg-white px-3 py-2 text-sm text-[#111318] placeholder:text-[#9CA3AF] focus:border-[#0D665F] focus:outline-none focus:ring-2 focus:ring-[#0D665F]/15"
+                    className="w-full min-h-[42px] rounded-md border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111318] placeholder:text-[#6B7280] focus:border-[#0D665F] focus:outline-none focus:ring-2 focus:ring-[#0D665F]/15"
                   />
                   {errors.name && (
                     <p className="mt-1 text-xs font-medium text-[#B91C1C]">{errors.name}</p>
@@ -248,7 +240,7 @@ export function OnboardingForm({
                       }
                     }}
                     placeholder="e.g., B.Tech Computer Science"
-                    className="w-full min-h-[42px] rounded-md border border-[#D4D8E0] bg-white px-3 py-2 text-sm text-[#111318] placeholder:text-[#9CA3AF] focus:border-[#0D665F] focus:outline-none focus:ring-2 focus:ring-[#0D665F]/15"
+                    className="w-full min-h-[42px] rounded-md border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111318] placeholder:text-[#6B7280] focus:border-[#0D665F] focus:outline-none focus:ring-2 focus:ring-[#0D665F]/15"
                   />
                   {errors.degreeBranch && (
                     <p className="mt-1 text-xs font-medium text-[#B91C1C]">{errors.degreeBranch}</p>
@@ -270,7 +262,7 @@ export function OnboardingForm({
                     onChange={(e) =>
                       setDraft((prev) => ({ ...prev, graduationMonth: e.target.value }))
                     }
-                    className="w-full min-h-[42px] rounded-md border border-[#D4D8E0] bg-white px-3 py-2 text-sm text-[#111318] focus:border-[#0D665F] focus:outline-none focus:ring-2 focus:ring-[#0D665F]/15"
+                    className="w-full min-h-[42px] rounded-md border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111318] focus:border-[#0D665F] focus:outline-none focus:ring-2 focus:ring-[#0D665F]/15"
                   >
                     {GRADUATION_MONTHS.map((m) => (
                       <option key={m} value={m}>
@@ -293,7 +285,7 @@ export function OnboardingForm({
                     onChange={(e) =>
                       setDraft((prev) => ({ ...prev, graduationYear: Number(e.target.value) }))
                     }
-                    className="w-full min-h-[42px] rounded-md border border-[#D4D8E0] bg-white px-3 py-2 text-sm text-[#111318] tabular-nums focus:border-[#0D665F] focus:outline-none focus:ring-2 focus:ring-[#0D665F]/15"
+                    className="w-full min-h-[42px] rounded-md border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111318] tabular-nums focus:border-[#0D665F] focus:outline-none focus:ring-2 focus:ring-[#0D665F]/15"
                   >
                     {GRADUATION_YEARS.map((y) => (
                       <option key={y} value={y}>
@@ -306,16 +298,13 @@ export function OnboardingForm({
             </section>
 
             {/* Section 2: Target Role & Company */}
-            <section aria-labelledby="section-target" className="p-5 sm:p-6 space-y-4">
-              <div className="flex items-baseline justify-between">
-                <h2
-                  id="section-target"
-                  className="font-display text-[15px] font-semibold text-[#111318]"
-                >
-                  Target role &amp; weekly time
-                </h2>
-                <span className="font-mono text-[11px] text-[#6B7280]">02</span>
-              </div>
+            <section aria-labelledby="section-target" className="py-7 space-y-4">
+              <h2
+                id="section-target"
+                className="font-display text-base font-bold text-[#111318]"
+              >
+                02. Target role &amp; weekly time
+              </h2>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_160px]">
                 <div>
@@ -336,7 +325,7 @@ export function OnboardingForm({
                       }
                     }}
                     placeholder="e.g., SDE-1, Backend Engineer, Data Analyst"
-                    className="w-full min-h-[42px] rounded-md border border-[#D4D8E0] bg-white px-3 py-2 text-sm text-[#111318] placeholder:text-[#9CA3AF] focus:border-[#0D665F] focus:outline-none focus:ring-2 focus:ring-[#0D665F]/15"
+                    className="w-full min-h-[42px] rounded-md border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111318] placeholder:text-[#6B7280] focus:border-[#0D665F] focus:outline-none focus:ring-2 focus:ring-[#0D665F]/15"
                   />
                   {errors.targetRole && (
                     <p className="mt-1 text-xs font-medium text-[#B91C1C]">{errors.targetRole}</p>
@@ -362,7 +351,7 @@ export function OnboardingForm({
                         setErrors((prev) => ({ ...prev, hoursPerWeek: undefined }));
                       }
                     }}
-                    className="w-full min-h-[42px] rounded-md border border-[#D4D8E0] bg-white px-3 py-2 text-sm text-[#111318] tabular-nums focus:border-[#0D665F] focus:outline-none focus:ring-2 focus:ring-[#0D665F]/15"
+                    className="w-full min-h-[42px] rounded-md border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111318] tabular-nums focus:border-[#0D665F] focus:outline-none focus:ring-2 focus:ring-[#0D665F]/15"
                   />
                   {errors.hoursPerWeek && (
                     <p className="mt-1 text-xs font-medium text-[#B91C1C]">{errors.hoursPerWeek}</p>
@@ -377,7 +366,7 @@ export function OnboardingForm({
                 <div
                   role="group"
                   aria-label="Target company type"
-                  className="grid grid-cols-2 gap-1.5 rounded-md border border-[#E4E6EB] bg-[#F6F7F8] p-1 sm:grid-cols-4"
+                  className="grid grid-cols-2 gap-1.5 rounded-md border border-[#E5E7EB] bg-[#F7F8FA] p-1 sm:grid-cols-4"
                 >
                   {COMPANY_OPTIONS.map((opt) => {
                     const active = draft.targetCompanyType === opt.value;
@@ -392,7 +381,7 @@ export function OnboardingForm({
                         className={`min-h-[38px] rounded-[4px] px-3 py-1.5 text-[13px] transition-colors whitespace-nowrap ${
                           active
                             ? 'bg-[#111318] font-semibold text-white'
-                            : 'font-medium text-[#525866] hover:text-[#111318]'
+                            : 'font-medium text-[#4B5563] hover:text-[#111318]'
                         }`}
                       >
                         {opt.label}
@@ -404,16 +393,16 @@ export function OnboardingForm({
             </section>
 
             {/* Section 3: Current Skills */}
-            <section aria-labelledby="section-skills" className="p-5 sm:p-6 space-y-3.5">
+            <section aria-labelledby="section-skills" className="py-7 space-y-3.5">
               <div className="flex items-baseline justify-between gap-2">
                 <h2
                   id="section-skills"
-                  className="font-display text-[15px] font-semibold text-[#111318]"
+                  className="font-display text-base font-bold text-[#111318]"
                 >
-                  Current skills
+                  03. Current skills
                 </h2>
-                <span className="font-mono text-[11px] text-[#6B7280] tabular-nums">
-                  {draft.currentSkills.length} added · 03
+                <span className="text-xs text-[#4B5563] tabular-nums">
+                  {draft.currentSkills.length} added
                 </span>
               </div>
 
@@ -428,12 +417,12 @@ export function OnboardingForm({
                   onChange={(e) => setSkillInput(e.target.value)}
                   onKeyDown={handleSkillKeyDown}
                   placeholder="Type a skill (e.g., React, C++, Docker) and press Enter"
-                  className="flex-1 min-h-[42px] rounded-md border border-[#D4D8E0] bg-white px-3 py-2 text-sm text-[#111318] placeholder:text-[#9CA3AF] focus:border-[#0D665F] focus:outline-none focus:ring-2 focus:ring-[#0D665F]/15"
+                  className="flex-1 min-h-[42px] rounded-md border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111318] placeholder:text-[#6B7280] focus:border-[#0D665F] focus:outline-none focus:ring-2 focus:ring-[#0D665F]/15"
                 />
                 <button
                   type="button"
                   onClick={handleAddSkill}
-                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-[#D4D8E0] bg-[#F6F7F8] px-3.5 py-2 text-[13px] font-medium text-[#111318] transition-colors hover:bg-[#EFF1F4] whitespace-nowrap shrink-0"
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-[#D1D5DB] bg-[#F7F8FA] px-3.5 py-2 text-[13px] font-medium text-[#111318] transition-colors hover:bg-[#ECEEF2] whitespace-nowrap shrink-0"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Add
@@ -445,14 +434,14 @@ export function OnboardingForm({
                   {draft.currentSkills.map((skill) => (
                     <span
                       key={skill}
-                      className="inline-flex items-center gap-1 rounded-[4px] border border-[#E4E6EB] bg-[#F6F7F8] pl-2.5 pr-1 py-0.5 text-[13px] font-medium text-[#111318]"
+                      className="inline-flex items-center gap-1 rounded-[4px] border border-[#E5E7EB] bg-[#F7F8FA] pl-2.5 pr-1 py-0.5 text-[13px] font-medium text-[#111318]"
                     >
                       <span>{skill}</span>
                       <button
                         type="button"
                         onClick={() => handleRemoveSkill(skill)}
                         aria-label={`Remove ${skill}`}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-[#6B7280] transition-colors hover:bg-[#E4E6EB] hover:text-[#111318]"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-[#4B5563] transition-colors hover:bg-[#E5E7EB] hover:text-[#111318]"
                       >
                         <X className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -466,14 +455,14 @@ export function OnboardingForm({
               )}
             </section>
 
-            {/* Section 4: Projects (flat hairline-divided rows, no nested gray boxes) */}
-            <section aria-labelledby="section-projects" className="p-5 sm:p-6 space-y-4">
+            {/* Section 4: Projects */}
+            <section aria-labelledby="section-projects" className="py-7 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h2
                   id="section-projects"
-                  className="font-display text-[15px] font-semibold text-[#111318]"
+                  className="font-display text-base font-bold text-[#111318]"
                 >
-                  Engineering projects
+                  04. Engineering projects
                 </h2>
                 <button
                   type="button"
@@ -485,11 +474,11 @@ export function OnboardingForm({
                 </button>
               </div>
 
-              <div className="divide-y divide-[#EFF1F3] border-t border-[#EFF1F3]">
+              <div className="divide-y divide-[#E5E7EB]">
                 {draft.projects.map((project, idx) => (
-                  <div key={project.id} className="space-y-3 py-4 first:pt-3 last:pb-1">
+                  <div key={project.id} className="space-y-3 py-4 first:pt-1 last:pb-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-medium uppercase tracking-[0.05em] text-[#6B7280] tabular-nums">
+                      <span className="text-xs font-semibold text-[#4B5563] tabular-nums">
                         Project {String(idx + 1).padStart(2, '0')}
                       </span>
                       {draft.projects.length > 1 && (
@@ -497,7 +486,7 @@ export function OnboardingForm({
                           type="button"
                           onClick={() => handleRemoveProject(idx)}
                           aria-label={`Remove Project ${idx + 1}`}
-                          className="inline-flex min-h-[32px] items-center gap-1 rounded-[4px] px-2 py-1 text-xs font-medium text-[#6B7280] transition-colors hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
+                          className="inline-flex min-h-[32px] items-center gap-1 rounded-[4px] px-2 py-1 text-xs font-medium text-[#4B5563] transition-colors hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           Remove
@@ -509,7 +498,7 @@ export function OnboardingForm({
                       <div>
                         <label
                           htmlFor={`project-title-${idx}`}
-                          className="mb-1 block text-xs font-medium text-[#525866]"
+                          className="mb-1 block text-xs font-medium text-[#4B5563]"
                         >
                           Project title
                         </label>
@@ -519,14 +508,14 @@ export function OnboardingForm({
                           value={project.title}
                           onChange={(e) => handleProjectChange(idx, 'title', e.target.value)}
                           placeholder="e.g., CampusQueue"
-                          className="w-full min-h-[42px] rounded-md border border-[#D4D8E0] bg-white px-3 py-2 text-sm text-[#111318] placeholder:text-[#9CA3AF] focus:border-[#0D665F] focus:outline-none focus:ring-2 focus:ring-[#0D665F]/15"
+                          className="w-full min-h-[42px] rounded-md border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111318] placeholder:text-[#6B7280] focus:border-[#0D665F] focus:outline-none focus:ring-2 focus:ring-[#0D665F]/15"
                         />
                       </div>
 
                       <div>
                         <label
                           htmlFor={`project-desc-${idx}`}
-                          className="mb-1 block text-xs font-medium text-[#525866]"
+                          className="mb-1 block text-xs font-medium text-[#4B5563]"
                         >
                           One-line description
                         </label>
@@ -536,7 +525,7 @@ export function OnboardingForm({
                           value={project.description}
                           onChange={(e) => handleProjectChange(idx, 'description', e.target.value)}
                           placeholder="e.g., Real-time interview scheduler built with React, Node.js, and PostgreSQL."
-                          className="w-full min-h-[42px] rounded-md border border-[#D4D8E0] bg-white px-3 py-2 text-sm text-[#111318] placeholder:text-[#9CA3AF] focus:border-[#0D665F] focus:outline-none focus:ring-2 focus:ring-[#0D665F]/15"
+                          className="w-full min-h-[42px] rounded-md border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111318] placeholder:text-[#6B7280] focus:border-[#0D665F] focus:outline-none focus:ring-2 focus:ring-[#0D665F]/15"
                         />
                       </div>
                     </div>
@@ -550,12 +539,12 @@ export function OnboardingForm({
             </section>
 
             {/* Primary Submit */}
-            <div className="flex flex-col-reverse gap-3 bg-[#FAFAFB] px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
+            <div className="flex flex-col-reverse gap-3 pt-6 sm:flex-row sm:justify-end">
               {isEditing && onCancel && (
                 <button
                   type="button"
                   onClick={onCancel}
-                  className="min-h-[44px] rounded-md border border-[#D4D8E0] bg-white px-5 py-2 text-sm font-medium text-[#111318] transition-colors hover:bg-[#F6F7F8]"
+                  className="min-h-[44px] rounded-md border border-[#D1D5DB] bg-white px-5 py-2 text-sm font-medium text-[#111318] transition-colors hover:bg-[#F7F8FA]"
                 >
                   Cancel
                 </button>
@@ -569,57 +558,57 @@ export function OnboardingForm({
             </div>
           </form>
 
-          {/* Desktop context summary rail */}
-          <aside className="rounded-lg border border-[#E4E6EB] bg-white p-5 space-y-4 lg:sticky lg:top-8">
-            <div className="border-b border-[#EFF1F3] pb-3">
-              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#6B7280]">
+          {/* Desktop summary panel */}
+          <aside className="rounded-md border border-[#E5E7EB] bg-[#F7F8FA] p-5 space-y-4 lg:sticky lg:top-8">
+            <div className="border-b border-[#E5E7EB] pb-3">
+              <h2 className="font-display text-sm font-bold text-[#111318]">
                 Profile summary
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-[#525866]">
-                Diagnostic benchmark runs strictly against these values.
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#4B5563]">
+                Diagnostic benchmark runs against these details.
               </p>
             </div>
 
-            <dl className="divide-y divide-[#EFF1F3] text-[13px]">
+            <dl className="divide-y divide-[#E5E7EB] text-[13px]">
               <div className="flex justify-between gap-3 py-2.5 first:pt-0">
-                <dt className="text-[#525866]">Candidate</dt>
+                <dt className="text-[#4B5563]">Candidate</dt>
                 <dd className="font-medium text-[#111318] text-right truncate">
                   {draft.name.trim() || 'Not set'}
                 </dd>
               </div>
               <div className="flex justify-between gap-3 py-2.5">
-                <dt className="text-[#525866]">Target role</dt>
+                <dt className="text-[#4B5563]">Target role</dt>
                 <dd className="font-medium text-[#111318] text-right truncate">
                   {draft.targetRole.trim() || 'Not set'}
                 </dd>
               </div>
               <div className="flex justify-between gap-3 py-2.5">
-                <dt className="text-[#525866]">Company track</dt>
+                <dt className="text-[#4B5563]">Company track</dt>
                 <dd className="font-medium text-[#111318] text-right">
                   {COMPANY_TYPE_LABELS[draft.targetCompanyType]}
                 </dd>
               </div>
               <div className="flex justify-between gap-3 py-2.5">
-                <dt className="text-[#525866]">Graduation</dt>
+                <dt className="text-[#4B5563]">Graduation</dt>
                 <dd className="font-medium text-[#111318] text-right tabular-nums">
                   {draft.graduationMonth} {draft.graduationYear}
                 </dd>
               </div>
               <div className="flex justify-between gap-3 py-2.5">
-                <dt className="text-[#525866]">Weekly budget</dt>
-                <dd className="font-mono font-medium text-[#111318] text-right tabular-nums">
+                <dt className="text-[#4B5563]">Weekly budget</dt>
+                <dd className="font-medium text-[#111318] text-right tabular-nums">
                   {draft.hoursPerWeek || 0}h / wk
                 </dd>
               </div>
               <div className="flex justify-between gap-3 py-2.5">
-                <dt className="text-[#525866]">Skills</dt>
-                <dd className="font-mono font-medium text-[#111318] text-right tabular-nums">
+                <dt className="text-[#4B5563]">Skills</dt>
+                <dd className="font-medium text-[#111318] text-right tabular-nums">
                   {draft.currentSkills.length}
                 </dd>
               </div>
               <div className="flex justify-between gap-3 py-2.5 last:pb-0">
-                <dt className="text-[#525866]">Projects</dt>
-                <dd className="font-mono font-medium text-[#111318] text-right tabular-nums">
+                <dt className="text-[#4B5563]">Projects</dt>
+                <dd className="font-medium text-[#111318] text-right tabular-nums">
                   {validProjectsCount}
                 </dd>
               </div>
