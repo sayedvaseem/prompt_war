@@ -1,4 +1,4 @@
-import type { OpportunityBase } from '../types/career';
+import type { OpportunityBase } from '../types/career.ts';
 
 export function getFallbackOpportunities(): OpportunityBase[] {
   return [
