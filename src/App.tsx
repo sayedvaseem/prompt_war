@@ -1,28 +1,46 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from './components/AppShell';
+import { CareerAgentView } from './components/CareerAgentView';
 import { DashboardView } from './components/DashboardView';
 import { OnboardingForm } from './components/OnboardingForm';
 import { OpportunitiesView } from './components/OpportunitiesView';
-import { PlaceholderTabView } from './components/PlaceholderTabView';
 import { SkillGapView } from './components/SkillGapView';
 import type {
+  AgentChatMessage,
   CareerOSPersistedState,
   RankedOpportunity,
   SkillGapItem,
   StudentProfile,
   TabId,
   TrackerColumn,
+  WeeklyActionCategory,
 } from './types/career';
-import { fetchRankedOpportunities, fetchSkillGapAnalysis } from './utils/api';
 import {
+  fetchRankedOpportunities,
+  fetchSkillGapAnalysis,
+  generateAgentWeeklyPlan,
+  sendAgentChatMessage,
+} from './utils/api';
+import {
+  addMemoryFact,
+  addTaskToWeeklyPlan,
+  applyProposedActionEffects,
+  buildInitialMemoryFacts,
   createDemoProfile,
+  deleteMemoryFact,
   haveProfileDiagnosticInputsChanged,
+  mergeEmptyWeeklyDays,
   moveTrackedOpportunity,
+  moveWeeklyAction,
   parsePersistedState,
   removeTrackedOpportunity,
+  removeWeeklyAction,
   STORAGE_KEY,
   togglePlanDay,
+  toggleWeeklyAction,
   trackOpportunity,
+  updateMemoryFact,
+  updateProposedActionStatus,
   updateTrackedNote,
   updateTrackedReminder,
 } from './utils/careerLogic';
@@ -36,6 +54,10 @@ function loadInitialState(): CareerOSPersistedState {
       opportunities: [],
       opportunitiesSource: null,
       trackedOpportunities: [],
+      chatMessages: [],
+      weeklyPlan: [],
+      completedWeeklyActionIds: [],
+      memoryFacts: null,
       updatedAt: null,
     };
   }
@@ -67,11 +89,17 @@ export default function App() {
   const [isLoadingOpportunities, setIsLoadingOpportunities] = useState<boolean>(false);
   const [opportunitiesError, setOpportunitiesError] = useState<string | null>(null);
   const [groundingLinks, setGroundingLinks] = useState<Array<{ title: string; uri: string }>>([]);
+
+  const [isChatLoading, setIsChatLoading] = useState<boolean>(false);
+  const [chatError, setChatError] = useState<string | null>(null);
+  const [isWeeklyLoading, setIsWeeklyLoading] = useState<boolean>(false);
+  const [weeklyError, setWeeklyError] = useState<string | null>(null);
+
   const hasAutoFetchedOppRef = useRef<boolean>(false);
   const analysisReqIdRef = useRef<number>(0);
   const oppReqIdRef = useRef<number>(0);
 
-  // Persist profile, analysis, opportunities, tracker, and checklist progress in localStorage
+  // Persist everything in localStorage
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -83,6 +111,14 @@ export default function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [activeTab, isEditingProfile]);
+
+  const activeMemoryFacts = useMemo(
+    () =>
+      state.memoryFacts !== null
+        ? state.memoryFacts
+        : buildInitialMemoryFacts(state.profile, state.analysis, state.trackedOpportunities),
+    [state.memoryFacts, state.profile, state.analysis, state.trackedOpportunities]
+  );
 
   const runAnalysis = useCallback(async (targetProfile: StudentProfile) => {
     const reqId = ++analysisReqIdRef.current;
@@ -247,6 +283,263 @@ export default function App() {
     }));
   };
 
+  const handleSendAgentMessage = async (messageText: string) => {
+    if (!state.profile || isChatLoading) return;
+    const trimmed = messageText.trim();
+    if (!trimmed) return;
+
+    const priorMessages = state.chatMessages.slice(-10);
+    const userMsg: AgentChatMessage = {
+      id: `msg-u-${Date.now()}`,
+      role: 'user',
+      content: trimmed,
+      createdAt: new Date().toISOString(),
+    };
+
+    setState((prev) => ({
+      ...prev,
+      chatMessages: [...prev.chatMessages, userMsg],
+      updatedAt: new Date().toISOString(),
+    }));
+    setIsChatLoading(true);
+    setChatError(null);
+
+    try {
+      const response = await sendAgentChatMessage({
+        message: trimmed,
+        profile: state.profile,
+        analysis: state.analysis,
+        completedDays: state.completedDays,
+        trackedOpportunities: state.trackedOpportunities,
+        opportunities: state.opportunities,
+        memoryFacts: activeMemoryFacts,
+        history: priorMessages,
+      });
+
+      const assistantMsg: AgentChatMessage = {
+        id: `msg-a-${Date.now()}`,
+        role: 'assistant',
+        content: response.reply,
+        createdAt: new Date().toISOString(),
+        proposedActions: response.proposedActions,
+      };
+
+      setState((prev) => ({
+        ...prev,
+        chatMessages: [...prev.chatMessages, assistantMsg],
+        updatedAt: new Date().toISOString(),
+      }));
+    } catch (err) {
+      setChatError(
+        err instanceof Error ? err.message : 'Unable to reach Career Agent right now.'
+      );
+    } finally {
+      setIsChatLoading(false);
+    }
+  };
+
+  const handleClearChat = () => {
+    setChatError(null);
+    setState((prev) => ({
+      ...prev,
+      chatMessages: [],
+      updatedAt: new Date().toISOString(),
+    }));
+  };
+
+  const handleAcceptProposedAction = (messageId: string, actionId: string) => {
+    const targetMsg = state.chatMessages.find((m) => m.id === messageId);
+    const targetAction = targetMsg?.proposedActions?.find((a) => a.id === actionId);
+    if (!targetAction || targetAction.status !== 'pending') return;
+
+    if (targetAction.type === 'generate_weekly_plan') {
+      setState((prev) => ({
+        ...prev,
+        chatMessages: updateProposedActionStatus(prev.chatMessages, messageId, actionId, 'accepted'),
+        updatedAt: new Date().toISOString(),
+      }));
+      void handleGenerateWeeklyPlan();
+      return;
+    }
+
+    setState((prev) => {
+      const msg = prev.chatMessages.find((m) => m.id === messageId);
+      const act = msg?.proposedActions?.find((a) => a.id === actionId);
+      if (!act || act.status !== 'pending') return prev;
+
+      const applied = applyProposedActionEffects({
+        action: act,
+        weeklyPlan: prev.weeklyPlan,
+        trackedOpportunities: prev.trackedOpportunities,
+        opportunities: prev.opportunities,
+      });
+
+      return {
+        ...prev,
+        weeklyPlan: applied.weeklyPlan,
+        trackedOpportunities: applied.trackedOpportunities,
+        chatMessages: updateProposedActionStatus(prev.chatMessages, messageId, actionId, 'accepted'),
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
+  const handleDismissProposedAction = (messageId: string, actionId: string) => {
+    setState((prev) => ({
+      ...prev,
+      chatMessages: updateProposedActionStatus(prev.chatMessages, messageId, actionId, 'dismissed'),
+      updatedAt: new Date().toISOString(),
+    }));
+  };
+
+  const handleGenerateWeeklyPlan = async () => {
+    if (!state.profile || isWeeklyLoading) return;
+    setIsWeeklyLoading(true);
+    setWeeklyError(null);
+
+    try {
+      const days = await generateAgentWeeklyPlan({
+        profile: state.profile,
+        analysis: state.analysis,
+        completedDays: state.completedDays,
+        trackedOpportunities: state.trackedOpportunities,
+        memoryFacts: activeMemoryFacts,
+      });
+
+      setState((prev) => ({
+        ...prev,
+        weeklyPlan: days,
+        completedWeeklyActionIds: [],
+        updatedAt: new Date().toISOString(),
+      }));
+    } catch (err) {
+      setWeeklyError(
+        err instanceof Error ? err.message : 'Unable to generate your weekly plan right now.'
+      );
+    } finally {
+      setIsWeeklyLoading(false);
+    }
+  };
+
+  const handleFillEmptyWeeklyDays = async () => {
+    if (!state.profile || isWeeklyLoading) return;
+    setIsWeeklyLoading(true);
+    setWeeklyError(null);
+
+    try {
+      const days = await generateAgentWeeklyPlan({
+        profile: state.profile,
+        analysis: state.analysis,
+        completedDays: state.completedDays,
+        trackedOpportunities: state.trackedOpportunities,
+        memoryFacts: activeMemoryFacts,
+      });
+
+      setState((prev) => ({
+        ...prev,
+        weeklyPlan: mergeEmptyWeeklyDays(prev.weeklyPlan, days),
+        updatedAt: new Date().toISOString(),
+      }));
+    } catch (err) {
+      setWeeklyError(
+        err instanceof Error ? err.message : 'Unable to generate tasks for empty days right now.'
+      );
+    } finally {
+      setIsWeeklyLoading(false);
+    }
+  };
+
+  const handleToggleWeeklyAction = (actionId: string) => {
+    setState((prev) => ({
+      ...prev,
+      completedWeeklyActionIds: toggleWeeklyAction(prev.completedWeeklyActionIds, actionId),
+      updatedAt: new Date().toISOString(),
+    }));
+  };
+
+  const handleAddWeeklyTask = (
+    day: number,
+    title: string,
+    category: WeeklyActionCategory,
+    minutes: number
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      weeklyPlan: addTaskToWeeklyPlan(prev.weeklyPlan, title, category, minutes, day),
+      updatedAt: new Date().toISOString(),
+    }));
+  };
+
+  const handleRemoveWeeklyAction = (actionId: string) => {
+    setState((prev) => {
+      const next = removeWeeklyAction(prev.weeklyPlan, prev.completedWeeklyActionIds, actionId);
+      return {
+        ...prev,
+        weeklyPlan: next.weeklyPlan,
+        completedWeeklyActionIds: next.completedWeeklyActionIds,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
+  const handleMoveWeeklyAction = (actionId: string, targetDay: number) => {
+    setState((prev) => ({
+      ...prev,
+      weeklyPlan: moveWeeklyAction(prev.weeklyPlan, actionId, targetDay),
+      updatedAt: new Date().toISOString(),
+    }));
+  };
+
+  const handleUpdateMemoryFact = (id: string, value: string) => {
+    setState((prev) => {
+      const current =
+        prev.memoryFacts !== null
+          ? prev.memoryFacts
+          : buildInitialMemoryFacts(prev.profile, prev.analysis, prev.trackedOpportunities);
+      return {
+        ...prev,
+        memoryFacts: updateMemoryFact(current, id, value),
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
+  const handleDeleteMemoryFact = (id: string) => {
+    setState((prev) => {
+      const current =
+        prev.memoryFacts !== null
+          ? prev.memoryFacts
+          : buildInitialMemoryFacts(prev.profile, prev.analysis, prev.trackedOpportunities);
+      return {
+        ...prev,
+        memoryFacts: deleteMemoryFact(current, id),
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
+  const handleAddMemoryFact = (label: string, value: string) => {
+    setState((prev) => {
+      const current =
+        prev.memoryFacts !== null
+          ? prev.memoryFacts
+          : buildInitialMemoryFacts(prev.profile, prev.analysis, prev.trackedOpportunities);
+      return {
+        ...prev,
+        memoryFacts: addMemoryFact(current, label, value),
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
+  const handleSyncMemoryFacts = () => {
+    setState((prev) => ({
+      ...prev,
+      memoryFacts: buildInitialMemoryFacts(prev.profile, prev.analysis, prev.trackedOpportunities),
+      updatedAt: new Date().toISOString(),
+    }));
+  };
+
   // Show Onboarding on first visit or when user clicks the Profile button
   if (!state.profile || isEditingProfile) {
     return (
@@ -331,10 +624,30 @@ export default function App() {
       )}
 
       {activeTab === 'career-agent' && (
-        <PlaceholderTabView
-          tab="career-agent"
+        <CareerAgentView
           profile={state.profile}
-          onNavigateTab={setActiveTab}
+          chatMessages={state.chatMessages}
+          weeklyPlan={state.weeklyPlan}
+          completedWeeklyActionIds={state.completedWeeklyActionIds}
+          memoryFacts={activeMemoryFacts}
+          isChatLoading={isChatLoading}
+          chatError={chatError}
+          isWeeklyLoading={isWeeklyLoading}
+          weeklyError={weeklyError}
+          onSendMessage={handleSendAgentMessage}
+          onClearChat={handleClearChat}
+          onAcceptAction={handleAcceptProposedAction}
+          onDismissAction={handleDismissProposedAction}
+          onGenerateWeek={handleGenerateWeeklyPlan}
+          onFillEmptyDays={handleFillEmptyWeeklyDays}
+          onToggleWeeklyAction={handleToggleWeeklyAction}
+          onAddWeeklyTask={handleAddWeeklyTask}
+          onRemoveWeeklyAction={handleRemoveWeeklyAction}
+          onMoveWeeklyAction={handleMoveWeeklyAction}
+          onUpdateMemoryFact={handleUpdateMemoryFact}
+          onDeleteMemoryFact={handleDeleteMemoryFact}
+          onAddMemoryFact={handleAddMemoryFact}
+          onSyncMemoryFacts={handleSyncMemoryFacts}
         />
       )}
     </AppShell>

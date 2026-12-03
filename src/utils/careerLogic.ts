@@ -1,14 +1,19 @@
 import type {
+  AgentChatMessage,
+  AgentMemoryFact,
   CareerOSPersistedState,
   CompanyType,
   OpportunityType,
   PlanDayItem,
+  ProposedAction,
   RankedOpportunity,
   SkillGapAnalysis,
   StudentProfile,
   StudentProject,
   TrackedOpportunity,
   TrackerColumn,
+  WeeklyActionCategory,
+  WeeklyPlanDay,
 } from '../types/career';
 
 export const STORAGE_KEY = 'careeros_state_v1';
@@ -299,9 +304,11 @@ export function deriveNextBestAction(
     };
   }
 
+  const cleanTask = nextTask.task.replace(/^day\s*\d+\s*[:.\-–—]\s*/i, '').trim() || nextTask.task;
+
   return {
     kind: 'plan-task',
-    title: `Day ${nextTask.day}: ${nextTask.task}`,
+    title: `Day ${nextTask.day}: ${cleanTask}`,
     subtitle: `${nextTask.duration_minutes} min · Focuses on ${nextTask.related_gap}`,
     dayItem: nextTask,
   };
@@ -527,6 +534,354 @@ export function summarizeTracker(
   };
 }
 
+export const WEEKLY_CATEGORY_LABELS: Record<WeeklyActionCategory, string> = {
+  learn: 'Learn',
+  build: 'Build',
+  apply: 'Apply',
+  network: 'Network',
+};
+
+export function buildInitialMemoryFacts(
+  profile: StudentProfile | null,
+  analysis: SkillGapAnalysis | null,
+  trackedOpportunities: TrackedOpportunity[]
+): AgentMemoryFact[] {
+  if (!profile) return [];
+
+  const facts: AgentMemoryFact[] = [
+    {
+      id: 'mem-target-role',
+      key: 'target-role',
+      label: 'Target role',
+      value: `${profile.targetRole} (${COMPANY_TYPE_LABELS[profile.targetCompanyType]})`,
+    },
+    {
+      id: 'mem-hours-per-week',
+      key: 'hours-per-week',
+      label: 'Hours per week',
+      value: `${profile.hoursPerWeek} hrs/week`,
+    },
+  ];
+
+  const topGaps = (analysis?.gaps ?? [])
+    .slice(0, 3)
+    .map((g) => g.skill)
+    .filter(Boolean);
+  facts.push({
+    id: 'mem-top-gaps',
+    key: 'top-gaps',
+    label: 'Top gaps',
+    value:
+      topGaps.length > 0
+        ? topGaps.join(', ')
+        : 'Not analyzed yet — run Skill Gap to populate',
+  });
+
+  const activeApps = trackedOpportunities.filter((t) => t.column !== 'Rejected');
+  const appValue =
+    activeApps.length > 0
+      ? activeApps
+          .slice(0, 4)
+          .map((t) => `${t.opportunity.organization} (${t.column})`)
+          .join(', ')
+      : 'None tracked yet';
+
+  facts.push({
+    id: 'mem-applications',
+    key: 'applications',
+    label: 'Applications in progress',
+    value: appValue,
+  });
+
+  return facts;
+}
+
+export function updateMemoryFact(
+  facts: AgentMemoryFact[],
+  id: string,
+  value: string
+): AgentMemoryFact[] {
+  const trimmed = value.trim();
+  if (!trimmed) return facts;
+  return facts.map((fact) => (fact.id === id ? { ...fact, value: trimmed } : fact));
+}
+
+export function deleteMemoryFact(facts: AgentMemoryFact[], id: string): AgentMemoryFact[] {
+  return facts.filter((fact) => fact.id !== id);
+}
+
+export function addMemoryFact(
+  facts: AgentMemoryFact[],
+  label: string,
+  value: string
+): AgentMemoryFact[] {
+  const cleanLabel = label.trim();
+  const cleanValue = value.trim();
+  if (!cleanLabel || !cleanValue) return facts;
+  return [
+    ...facts,
+    {
+      id: `mem-custom-${Date.now()}-${facts.length + 1}`,
+      key: 'custom',
+      label: cleanLabel,
+      value: cleanValue,
+    },
+  ];
+}
+
+export function toggleWeeklyAction(completedIds: string[], actionId: string): string[] {
+  const set = new Set(completedIds);
+  if (set.has(actionId)) {
+    set.delete(actionId);
+  } else {
+    set.add(actionId);
+  }
+  return Array.from(set);
+}
+
+export interface WeeklyProgressSummary {
+  completedCount: number;
+  totalCount: number;
+  percentage: number;
+  completedMinutes: number;
+  totalMinutes: number;
+}
+
+export function calculateWeeklyProgress(
+  weeklyPlan: WeeklyPlanDay[],
+  completedIds: string[]
+): WeeklyProgressSummary {
+  const completedSet = new Set(completedIds);
+  let totalCount = 0;
+  let completedCount = 0;
+  let totalMinutes = 0;
+  let completedMinutes = 0;
+
+  for (const day of weeklyPlan) {
+    for (const action of day.actions) {
+      const mins = Math.max(0, Number(action.minutes) || 0);
+      totalCount += 1;
+      totalMinutes += mins;
+      if (completedSet.has(action.id)) {
+        completedCount += 1;
+        completedMinutes += mins;
+      }
+    }
+  }
+
+  return {
+    completedCount,
+    totalCount,
+    percentage: totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0,
+    completedMinutes,
+    totalMinutes,
+  };
+}
+
+export function addTaskToWeeklyPlan(
+  weeklyPlan: WeeklyPlanDay[],
+  title: string,
+  category: WeeklyActionCategory = 'learn',
+  minutes: number = 45,
+  targetDay: number = 1
+): WeeklyPlanDay[] {
+  const cleanTitle = title.trim();
+  if (!cleanTitle) return weeklyPlan;
+  const clampedDay = Math.max(1, Math.min(7, Math.round(Number(targetDay) || 1)));
+  const clampedMinutes = Math.max(15, Math.min(240, Math.round(Number(minutes) || 45)));
+
+  const baseDays: WeeklyPlanDay[] =
+    weeklyPlan.length === 7
+      ? weeklyPlan.map((d) => ({ ...d, actions: [...d.actions] }))
+      : Array.from({ length: 7 }, (_, idx) => {
+          const existing = weeklyPlan.find((d) => d.day === idx + 1);
+          return existing
+            ? { ...existing, actions: [...existing.actions] }
+            : { day: idx + 1, label: `Day ${idx + 1}`, actions: [] };
+        });
+
+  const newAction = {
+    id: `wk-custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    title: cleanTitle,
+    category,
+    minutes: clampedMinutes,
+  };
+
+  return baseDays.map((d) =>
+    d.day === clampedDay ? { ...d, actions: [...d.actions, newAction] } : d
+  );
+}
+
+export function removeWeeklyAction(
+  weeklyPlan: WeeklyPlanDay[],
+  completedIds: string[],
+  actionId: string
+): { weeklyPlan: WeeklyPlanDay[]; completedWeeklyActionIds: string[] } {
+  return {
+    weeklyPlan: weeklyPlan.map((d) => ({
+      ...d,
+      actions: d.actions.filter((a) => a.id !== actionId),
+    })),
+    completedWeeklyActionIds: completedIds.filter((id) => id !== actionId),
+  };
+}
+
+export function moveWeeklyAction(
+  weeklyPlan: WeeklyPlanDay[],
+  actionId: string,
+  targetDay: number
+): WeeklyPlanDay[] {
+  const clampedDay = Math.max(1, Math.min(7, Math.round(Number(targetDay) || 1)));
+  let movingAction: WeeklyPlanDay['actions'][number] | null = null;
+
+  const stripped = weeklyPlan.map((d) => {
+    const found = d.actions.find((a) => a.id === actionId);
+    if (found) movingAction = found;
+    return {
+      ...d,
+      actions: d.actions.filter((a) => a.id !== actionId),
+    };
+  });
+
+  if (!movingAction) return weeklyPlan;
+  const actionToInsert = movingAction;
+
+  return stripped.map((d) =>
+    d.day === clampedDay ? { ...d, actions: [...d.actions, actionToInsert] } : d
+  );
+}
+
+export function mergeEmptyWeeklyDays(
+  existingPlan: WeeklyPlanDay[],
+  generatedPlan: WeeklyPlanDay[]
+): WeeklyPlanDay[] {
+  if (existingPlan.length === 0) return generatedPlan;
+  return Array.from({ length: 7 }, (_, idx) => {
+    const dayNum = idx + 1;
+    const currentDay = existingPlan.find((d) => d.day === dayNum);
+    const genDay = generatedPlan.find((d) => d.day === dayNum);
+
+    if (currentDay && currentDay.actions.length > 0) {
+      return currentDay;
+    }
+    if (genDay && genDay.actions.length > 0) {
+      return genDay;
+    }
+    return currentDay ?? { day: dayNum, label: `Day ${dayNum}`, actions: [] };
+  });
+}
+
+export function updateProposedActionStatus(
+  messages: AgentChatMessage[],
+  messageId: string,
+  actionId: string,
+  status: 'accepted' | 'dismissed'
+): AgentChatMessage[] {
+  return messages.map((msg) => {
+    if (msg.id !== messageId || !msg.proposedActions) return msg;
+    return {
+      ...msg,
+      proposedActions: msg.proposedActions.map((act) =>
+        act.id === actionId ? { ...act, status } : act
+      ),
+    };
+  });
+}
+
+export function applyProposedActionEffects(params: {
+  action: ProposedAction;
+  weeklyPlan: WeeklyPlanDay[];
+  trackedOpportunities: TrackedOpportunity[];
+  opportunities: RankedOpportunity[];
+}): {
+  weeklyPlan: WeeklyPlanDay[];
+  trackedOpportunities: TrackedOpportunity[];
+} {
+  const { action, weeklyPlan, trackedOpportunities, opportunities } = params;
+
+  if (action.type === 'add_task') {
+    const updatedPlan = addTaskToWeeklyPlan(
+      weeklyPlan,
+      action.taskTitle || action.title,
+      action.taskCategory || 'learn',
+      action.taskMinutes || 45,
+      action.taskDay || 1
+    );
+    return {
+      weeklyPlan: updatedPlan,
+      trackedOpportunities,
+    };
+  }
+
+  if (action.type === 'track_opportunity') {
+    const matched =
+      (action.opportunityId
+        ? opportunities.find((o) => o.id === action.opportunityId)
+        : undefined) ??
+      (action.opportunityTitle
+        ? opportunities.find(
+            (o) =>
+              o.title.toLowerCase() === action.opportunityTitle!.toLowerCase() ||
+              (action.organization &&
+                o.organization.toLowerCase() === action.organization.toLowerCase() &&
+                o.title.toLowerCase().includes(action.opportunityTitle!.toLowerCase()))
+          )
+        : undefined);
+
+    const candidate: RankedOpportunity = matched ?? {
+      id:
+        action.opportunityId ||
+        `agent-opp-${(action.organization || 'org').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`,
+      title: action.opportunityTitle || action.title,
+      organization: action.organization || 'Target Company',
+      type: action.opportunityType || 'job',
+      link: action.opportunityLink || 'https://unstop.com/',
+      deadline: null,
+      eligibility: 'Final-year engineering students in India',
+      skills: [],
+      match_score: 75,
+      reason: action.description,
+      missing_skills: [],
+      source: 'fallback',
+    };
+
+    return {
+      weeklyPlan,
+      trackedOpportunities: trackOpportunity(trackedOpportunities, candidate),
+    };
+  }
+
+  if (action.type === 'change_status') {
+    const targetCol = action.targetColumn;
+    if (!targetCol || !TRACKER_COLUMNS.includes(targetCol)) {
+      return { weeklyPlan, trackedOpportunities };
+    }
+
+    const targetItem =
+      (action.opportunityId
+        ? trackedOpportunities.find((t) => t.id === action.opportunityId)
+        : undefined) ??
+      trackedOpportunities.find(
+        (t) =>
+          (action.opportunityTitle &&
+            t.opportunity.title.toLowerCase().includes(action.opportunityTitle.toLowerCase())) ||
+          (action.organization &&
+            t.opportunity.organization.toLowerCase().includes(action.organization.toLowerCase()))
+      );
+
+    if (!targetItem) {
+      return { weeklyPlan, trackedOpportunities };
+    }
+
+    return {
+      weeklyPlan,
+      trackedOpportunities: moveTrackedOpportunity(trackedOpportunities, targetItem.id, targetCol),
+    };
+  }
+
+  return { weeklyPlan, trackedOpportunities };
+}
+
 export function parsePersistedState(raw: string | null): CareerOSPersistedState {
   const fallback: CareerOSPersistedState = {
     profile: null,
@@ -535,6 +890,10 @@ export function parsePersistedState(raw: string | null): CareerOSPersistedState 
     opportunities: [],
     opportunitiesSource: null,
     trackedOpportunities: [],
+    chatMessages: [],
+    weeklyPlan: [],
+    completedWeeklyActionIds: [],
+    memoryFacts: null,
     updatedAt: null,
   };
 
@@ -588,6 +947,42 @@ export function parsePersistedState(raw: string | null): CareerOSPersistedState 
         )
       : [];
 
+    const chatMessages = Array.isArray(parsed.chatMessages)
+      ? parsed.chatMessages.filter(
+          (m): m is AgentChatMessage =>
+            Boolean(m) &&
+            typeof m === 'object' &&
+            typeof m.id === 'string' &&
+            (m.role === 'user' || m.role === 'assistant') &&
+            typeof m.content === 'string'
+        )
+      : [];
+
+    const weeklyPlan = Array.isArray(parsed.weeklyPlan)
+      ? parsed.weeklyPlan.filter(
+          (d): d is WeeklyPlanDay =>
+            Boolean(d) &&
+            typeof d === 'object' &&
+            typeof d.day === 'number' &&
+            Array.isArray(d.actions)
+        )
+      : [];
+
+    const completedWeeklyActionIds = Array.isArray(parsed.completedWeeklyActionIds)
+      ? parsed.completedWeeklyActionIds.filter((id): id is string => typeof id === 'string')
+      : [];
+
+    const memoryFacts = Array.isArray(parsed.memoryFacts)
+      ? parsed.memoryFacts.filter(
+          (f): f is AgentMemoryFact =>
+            Boolean(f) &&
+            typeof f === 'object' &&
+            typeof f.id === 'string' &&
+            typeof f.label === 'string' &&
+            typeof f.value === 'string'
+        )
+      : null;
+
     const updatedAt = typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null;
 
     return {
@@ -597,6 +992,10 @@ export function parsePersistedState(raw: string | null): CareerOSPersistedState 
       opportunities,
       opportunitiesSource,
       trackedOpportunities,
+      chatMessages,
+      weeklyPlan,
+      completedWeeklyActionIds,
+      memoryFacts,
       updatedAt,
     };
   } catch {

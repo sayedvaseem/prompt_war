@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bot, Briefcase, Compass, LayoutDashboard, UserRound } from 'lucide-react';
+import { Bot, Briefcase, Compass, LayoutDashboard } from 'lucide-react';
 import type { StudentProfile, TabId } from '../types/career';
 import { getInitials } from '../utils/careerLogic';
 
@@ -32,26 +32,30 @@ export function AppShell({
   const initials = getInitials(profile.name);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 pb-20 md:pb-10">
-      {/* Top Bar: 3-zone contract on desktop, compact bar on mobile */}
-      <header className="sticky top-0 z-30 h-14 border-b border-slate-200 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
-          {/* Zone 1: Brand wordmark only */}
+    <div className="min-h-screen bg-[#F6F7F8] text-[#111318] pb-20 md:pb-12">
+      {/* Top Bar: strict 3-zone structure on desktop, compact bar on mobile */}
+      <header className="sticky top-0 z-30 h-14 border-b border-[#E4E6EB] bg-white">
+        <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-6 px-4 sm:px-6">
+          {/* Zone 1: Brand wordmark */}
           <a
             href="#dashboard"
             onClick={(e) => {
               e.preventDefault();
               onSelectTab('dashboard');
             }}
-            className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 font-display text-[17px] font-bold tracking-tight text-[#111318] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D665F]"
           >
+            <span
+              aria-hidden="true"
+              className="inline-block h-2 w-2 rounded-[2px] bg-[#0D665F]"
+            />
             CareerOS
           </a>
 
-          {/* Zone 2: Desktop single-line nav links */}
+          {/* Zone 2: Desktop single-line nav */}
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-6"
+            className="hidden md:flex h-full items-center gap-7"
           >
             {NAV_ITEMS.map((item) => {
               const active = activeTab === item.id;
@@ -61,17 +65,17 @@ export function AppShell({
                   type="button"
                   onClick={() => onSelectTab(item.id)}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`relative inline-flex h-full items-center text-[13.5px] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D665F] ${
                     active
-                      ? 'text-blue-600'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'font-semibold text-[#111318]'
+                      : 'font-medium text-[#525866] hover:text-[#111318]'
                   }`}
                 >
                   {item.label}
                   {active && (
                     <span
                       aria-hidden="true"
-                      className="absolute inset-x-0 -bottom-[15px] h-0.5 bg-blue-600"
+                      className="absolute inset-x-0 bottom-0 h-[2px] bg-[#0D665F]"
                     />
                   )}
                 </button>
@@ -79,22 +83,21 @@ export function AppShell({
             })}
           </nav>
 
-          {/* Zone 3: Single primary profile action */}
+          {/* Zone 3: Single profile action */}
           <div className="flex items-center shrink-0">
             <button
               type="button"
               onClick={onOpenProfile}
               aria-label={`Edit profile for ${profile.name}`}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[36px] items-center gap-2 rounded-md border border-[#E4E6EB] bg-white px-2.5 py-1 text-[13px] font-medium text-[#111318] transition-colors hover:border-[#C8CDD5] hover:bg-[#F6F7F8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D665F] whitespace-nowrap shrink-0"
             >
               <span
                 aria-hidden="true"
-                className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-blue-600 font-display text-xs font-semibold text-white"
+                className="inline-flex h-5 w-5 items-center justify-center rounded-[4px] bg-[#111318] font-mono text-[10px] font-semibold text-white"
               >
                 {initials}
               </span>
               <span className="max-w-[120px] truncate">{profile.name.split(' ')[0]}</span>
-              <UserRound className="h-3.5 w-3.5 text-slate-400" aria-hidden={true} />
             </button>
           </div>
         </div>
@@ -108,9 +111,9 @@ export function AppShell({
       {/* Mobile Bottom Tab Bar (< md) */}
       <nav
         aria-label="Mobile bottom navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-md md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E4E6EB] bg-white/95 backdrop-blur-md md:hidden"
       >
-        <div className="grid h-[60px] grid-cols-4 items-center">
+        <div className="grid h-[58px] grid-cols-4 items-center">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -120,11 +123,17 @@ export function AppShell({
                 type="button"
                 onClick={() => onSelectTab(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`flex h-full min-h-[44px] flex-col items-center justify-center gap-1 transition-colors ${
-                  active ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800'
+                className={`relative flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 transition-colors ${
+                  active ? 'text-[#0D665F]' : 'text-[#525866] hover:text-[#111318]'
                 }`}
               >
-                <Icon className="h-5 w-5" aria-hidden={true} />
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 inset-x-4 h-[2px] bg-[#0D665F]"
+                  />
+                )}
+                <Icon className="h-[18px] w-[18px]" aria-hidden={true} />
                 <span className="text-[11px] font-medium tracking-tight whitespace-nowrap">
                   {item.label}
                 </span>

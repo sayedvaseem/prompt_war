@@ -81,6 +81,60 @@ export interface TrackedOpportunity {
   trackedAt: string;
 }
 
+export type WeeklyActionCategory = 'learn' | 'build' | 'apply' | 'network';
+
+export interface WeeklyActionItem {
+  id: string;
+  title: string;
+  category: WeeklyActionCategory;
+  minutes: number;
+}
+
+export interface WeeklyPlanDay {
+  day: number;
+  label: string;
+  actions: WeeklyActionItem[];
+}
+
+export type ProposedActionType =
+  | 'add_task'
+  | 'track_opportunity'
+  | 'change_status'
+  | 'generate_weekly_plan';
+
+export interface ProposedAction {
+  id: string;
+  type: ProposedActionType;
+  title: string;
+  description: string;
+  status: 'pending' | 'accepted' | 'dismissed';
+  taskTitle?: string;
+  taskCategory?: WeeklyActionCategory;
+  taskMinutes?: number;
+  taskDay?: number;
+  opportunityId?: string;
+  opportunityTitle?: string;
+  organization?: string;
+  opportunityType?: OpportunityType;
+  opportunityLink?: string;
+  targetColumn?: TrackerColumn;
+}
+
+export interface AgentChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+  proposedActions?: ProposedAction[];
+}
+
+export interface AgentMemoryFact {
+  id: string;
+  label: string;
+  value: string;
+  key?: 'target-role' | 'top-gaps' | 'hours-per-week' | 'applications' | 'custom';
+}
+
 export interface CareerOSPersistedState {
   profile: StudentProfile | null;
   analysis: SkillGapAnalysis | null;
@@ -88,5 +142,9 @@ export interface CareerOSPersistedState {
   opportunities: RankedOpportunity[];
   opportunitiesSource: 'google-search' | 'fallback' | null;
   trackedOpportunities: TrackedOpportunity[];
+  chatMessages: AgentChatMessage[];
+  weeklyPlan: WeeklyPlanDay[];
+  completedWeeklyActionIds: string[];
+  memoryFacts: AgentMemoryFact[] | null;
   updatedAt: string | null;
 }

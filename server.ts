@@ -6,7 +6,20 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, Type } from '@google/genai';
 import { getFallbackOpportunities } from './src/data/fallbackOpportunities.ts';
-import type { OpportunityBase, OpportunityType, RankedOpportunity } from './src/types/career.ts';
+import type {
+  AgentChatMessage,
+  AgentMemoryFact,
+  OpportunityBase,
+  OpportunityType,
+  ProposedAction,
+  ProposedActionType,
+  RankedOpportunity,
+  SkillGapAnalysis,
+  TrackedOpportunity,
+  TrackerColumn,
+  WeeklyActionCategory,
+  WeeklyPlanDay,
+} from './src/types/career.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -790,6 +803,538 @@ Strict Instructions:
   throw lastError;
 }
 
+const AGENT_CHAT_RESPONSE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    reply: {
+      type: Type.STRING,
+      description:
+        'Specific, actionable response referencing this student’s actual profile, skills, projects, skill gaps, plan progress, and tracked applications.',
+    },
+    proposed_actions: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          type: {
+            type: Type.STRING,
+            enum: ['add_task', 'track_opportunity', 'change_status', 'generate_weekly_plan'],
+            description: 'Suggested workspace action type.',
+          },
+          title: {
+            type: Type.STRING,
+            description: 'Short card headline (e.g., "Add Redis caching task to Day 2").',
+          },
+          description: {
+            type: Type.STRING,
+            description: 'One concise sentence explaining why this action helps right now.',
+          },
+          task_title: { type: Type.STRING },
+          task_category: {
+            type: Type.STRING,
+            enum: ['learn', 'build', 'apply', 'network'],
+          },
+          task_minutes: { type: Type.INTEGER },
+          task_day: {
+            type: Type.INTEGER,
+            description:
+              'Target day 1 through 7. Spread multiple suggested tasks across distinct days (e.g., 1, 2, 3) rather than placing all tasks on Day 1.',
+          },
+          opportunity_id: { type: Type.STRING },
+          opportunity_title: { type: Type.STRING },
+          organization: { type: Type.STRING },
+          opportunity_type: {
+            type: Type.STRING,
+            enum: ['internship', 'job', 'hackathon'],
+          },
+          opportunity_link: { type: Type.STRING },
+          target_column: {
+            type: Type.STRING,
+            enum: ['Saved', 'Applied', 'Interview', 'Offer', 'Rejected'],
+          },
+        },
+        required: ['type', 'title', 'description'],
+      },
+      description: '0 to 3 concrete suggested actions the student can accept or dismiss.',
+    },
+  },
+  required: ['reply', 'proposed_actions'],
+};
+
+const WEEKLY_PLAN_RESPONSE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    days: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          day: {
+            type: Type.INTEGER,
+            description: 'Day number 1 through 7.',
+          },
+          label: {
+            type: Type.STRING,
+            description: 'Short day label and theme (e.g., "Day 1 · DSA & Urgent Applications").',
+          },
+          actions: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                title: {
+                  type: Type.STRING,
+                  description: 'Specific task tied to student skills, gaps, projects, or tracked deadlines.',
+                },
+                category: {
+                  type: Type.STRING,
+                  enum: ['learn', 'build', 'apply', 'network'],
+                },
+                minutes: {
+                  type: Type.INTEGER,
+                  description: 'Duration in minutes.',
+                },
+              },
+              required: ['title', 'category', 'minutes'],
+            },
+            description: '1 to 3 concrete actions for this day.',
+          },
+        },
+        required: ['day', 'label', 'actions'],
+      },
+      description: 'Exactly 7 days numbered 1 through 7.',
+    },
+  },
+  required: ['days'],
+};
+
+function sanitizeIncomingProfile(body: Partial<IncomingProfile> | undefined): IncomingProfile | null {
+  if (
+    !body ||
+    typeof body.name !== 'string' ||
+    !body.name.trim() ||
+    typeof body.targetRole !== 'string' ||
+    !body.targetRole.trim()
+  ) {
+    return null;
+  }
+
+  return {
+    name: body.name.trim(),
+    degreeBranch: typeof body.degreeBranch === 'string' ? body.degreeBranch.trim() : 'B.Tech Engineering',
+    graduationMonth: typeof body.graduationMonth === 'string' ? body.graduationMonth : 'May',
+    graduationYear: Number(body.graduationYear) || 2027,
+    targetRole: body.targetRole.trim(),
+    targetCompanyType:
+      body.targetCompanyType === 'startup' ||
+      body.targetCompanyType === 'product' ||
+      body.targetCompanyType === 'service' ||
+      body.targetCompanyType === 'any'
+        ? body.targetCompanyType
+        : 'product',
+    currentSkills: Array.isArray(body.currentSkills)
+      ? body.currentSkills.map((s) => String(s).trim()).filter(Boolean)
+      : [],
+    projects: Array.isArray(body.projects)
+      ? body.projects
+          .map((p) => ({
+            title: String(p?.title ?? '').trim(),
+            description: String(p?.description ?? '').trim(),
+          }))
+          .filter((p) => p.title && p.description)
+      : [],
+    hoursPerWeek: Math.max(1, Math.min(80, Number(body.hoursPerWeek) || 15)),
+  };
+}
+
+function formatAgentContextBlock(params: {
+  profile: IncomingProfile;
+  analysis: SkillGapAnalysis | null;
+  completedDays: number[];
+  trackedOpportunities: TrackedOpportunity[];
+  opportunities: RankedOpportunity[];
+  memoryFacts: AgentMemoryFact[];
+}): string {
+  const { profile, analysis, completedDays, trackedOpportunities, opportunities, memoryFacts } = params;
+  const projectLines =
+    profile.projects.length > 0
+      ? profile.projects.map((p) => `"${p.title}": ${p.description}`).join(' | ')
+      : 'None listed';
+
+  const completedSet = new Set(completedDays);
+  const planTotal = analysis?.plan?.length ?? 0;
+  const remainingPlan = (analysis?.plan ?? [])
+    .filter((d) => !completedSet.has(d.day))
+    .slice(0, 3)
+    .map((d) => `Day ${d.day}: ${d.task} (${d.duration_minutes}m)`)
+    .join(' | ');
+
+  const skillGapSummary = analysis
+    ? `Readiness ${analysis.readiness_score}/100 (${analysis.readiness_reason}). Strengths: ${analysis.strengths.join('; ')}. Gaps: ${analysis.gaps
+        .map((g) => `${g.skill} [${g.importance}]`)
+        .join(', ')}. 14-Day Plan Progress: ${completedDays.length}/${planTotal} days completed.${
+        remainingPlan ? ` Next remaining days: ${remainingPlan}` : ''
+      }`
+    : 'Skill gap diagnostic not yet run.';
+
+  const trackedLines =
+    trackedOpportunities.length > 0
+      ? trackedOpportunities
+          .map(
+            (t) =>
+              `id=${t.id} | ${t.opportunity.title} at ${t.opportunity.organization} [${t.column}] | deadline=${
+                t.opportunity.deadline ?? 'unknown'
+              } | reminder=${t.reminderDate || 'none'} | note=${t.note || 'none'}`
+          )
+          .join('\n')
+      : 'No applications tracked yet.';
+
+  const topOpportunitiesLines =
+    opportunities.length > 0
+      ? opportunities
+          .slice(0, 6)
+          .map(
+            (o) =>
+              `id=${o.id} | ${o.title} at ${o.organization} (${o.type}, match ${o.match_score}%, deadline=${
+                o.deadline ?? 'unknown'
+              }, link=${o.link})`
+          )
+          .join('\n')
+      : 'No opportunity list loaded yet.';
+
+  const memoryLines =
+    memoryFacts.length > 0
+      ? memoryFacts.map((m) => `- ${m.label}: ${m.value}`).join('\n')
+      : 'Student cleared all memory items.';
+
+  return `STUDENT PROFILE:
+Name: ${profile.name}
+Degree: ${profile.degreeBranch} (Graduating ${profile.graduationMonth} ${profile.graduationYear})
+Target Role: ${profile.targetRole} (${profile.targetCompanyType})
+Hours Available/Week: ${profile.hoursPerWeek}
+Skills: ${profile.currentSkills.join(', ') || 'None'}
+Projects: ${projectLines}
+
+AGENT MEMORY ("What I know about you" — edited/curated by the student):
+${memoryLines}
+
+SKILL GAP & 14-DAY PLAN PROGRESS:
+${skillGapSummary}
+
+TRACKED APPLICATIONS:
+${trackedLines}
+
+TOP MATCHED OPPORTUNITIES AVAILABLE TO TRACK:
+${topOpportunitiesLines}`;
+}
+
+async function generateAgentChatWithRetry(
+  ai: GoogleGenAI,
+  payload: {
+    message: string;
+    profile: IncomingProfile;
+    analysis: SkillGapAnalysis | null;
+    completedDays: number[];
+    trackedOpportunities: TrackedOpportunity[];
+    opportunities: RankedOpportunity[];
+    memoryFacts: AgentMemoryFact[];
+    history: AgentChatMessage[];
+  }
+): Promise<{ reply: string; proposedActions: ProposedAction[] }> {
+  const attempts = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-3.1-flash-lite'];
+  let lastError: unknown;
+
+  const recentHistory = payload.history.slice(-10);
+  const historyText =
+    recentHistory.length > 0
+      ? recentHistory.map((m) => `${m.role.toUpperCase()}: ${m.content}`).join('\n')
+      : '(No prior messages)';
+
+  const contextBlock = formatAgentContextBlock(payload);
+  const prompt = `${contextBlock}
+
+RECENT CONVERSATION (last ${recentHistory.length} messages):
+${historyText}
+
+CURRENT STUDENT MESSAGE:
+${payload.message}
+
+Instructions:
+1. Answer specifically for ${payload.profile.name}, referencing their real skills, projects, gaps, 14-day progress, memory facts, and tracked applications where relevant. Do not give generic advice.
+2. When appropriate (for example, if they ask what to do next, mention an interview/application update, or ask for opportunities/tasks), include 0 to 3 concrete "proposed_actions" of type:
+   - "generate_weekly_plan": suggest this whenever the student asks for a 7-day execution plan, weekly schedule, or says they do not know what to learn this week (accepting it populates all 7 days with AI-generated tasks).
+   - "add_task": include task_title, task_category (learn|build|apply|network), task_minutes (15-180), task_day (1-7). If suggesting 2 or 3 tasks, assign distinct days (e.g. task_day 1, 2, 3) so Day 2 and later days receive balanced tasks.
+   - "track_opportunity": include opportunity_id (prefer a matching id from TOP MATCHED OPPORTUNITIES above if relevant), opportunity_title, organization, opportunity_type (internship|job|hackathon), opportunity_link
+   - "change_status": include opportunity_id (matching a TRACKED APPLICATIONS id above), opportunity_title, target_column (Saved|Applied|Interview|Offer|Rejected)
+3. If the student asks for a full 7-day execution plan or says they do not know what to learn, give a clear summary AND include a "generate_weekly_plan" proposed action so they can populate all 7 days in one click.
+4. If the student is just asking a conceptual or feedback question where no workspace change is needed, return an empty array for "proposed_actions".`;
+
+  const validActionTypes = new Set<ProposedActionType>([
+    'add_task',
+    'track_opportunity',
+    'change_status',
+    'generate_weekly_plan',
+  ]);
+  const validCategories = new Set<WeeklyActionCategory>(['learn', 'build', 'apply', 'network']);
+  const validColumns = new Set<TrackerColumn>(['Saved', 'Applied', 'Interview', 'Offer', 'Rejected']);
+  const validOppTypes = new Set<OpportunityType>(['internship', 'job', 'hackathon']);
+
+  for (let idx = 0; idx < attempts.length; idx++) {
+    const modelName = attempts[idx];
+    try {
+      const response = await withTimeout(
+        ai.models.generateContent({
+          model: modelName,
+          contents: prompt,
+          config: {
+            systemInstruction:
+              'You are CareerOS Career Agent, a pragmatic placement mentor for final-year engineering students in India. Always answer specifically using the provided student context and return strictly valid JSON matching the schema.',
+            responseMimeType: 'application/json',
+            responseSchema: AGENT_CHAT_RESPONSE_SCHEMA,
+          },
+        }),
+        25000,
+        `agent-chat:${modelName}`
+      );
+
+      const text = extractJsonText(response.text ?? '');
+      if (!text) {
+        throw new Error('Empty chat response from model.');
+      }
+
+      const parsed = JSON.parse(text) as {
+        reply?: string;
+        proposed_actions?: Array<Record<string, unknown>>;
+      };
+
+      if (typeof parsed.reply !== 'string' || !parsed.reply.trim()) {
+        throw new Error('Malformed chat reply JSON.');
+      }
+
+      const stamp = Date.now();
+      let addTaskOrdinal = 0;
+      const proposedActions: ProposedAction[] = Array.isArray(parsed.proposed_actions)
+        ? parsed.proposed_actions
+            .slice(0, 3)
+            .map((raw, i): ProposedAction | null => {
+              const type = String(raw?.type ?? '') as ProposedActionType;
+              const title = String(raw?.title ?? '').trim();
+              const description = String(raw?.description ?? '').trim();
+              if (!validActionTypes.has(type) || !title || !description) return null;
+
+              const cat = String(raw?.task_category ?? 'learn') as WeeklyActionCategory;
+              const col = String(raw?.target_column ?? '') as TrackerColumn;
+              const oppType = String(raw?.opportunity_type ?? 'job') as OpportunityType;
+              const rawLink = normalizeHttpUrl(raw?.opportunity_link);
+
+              let assignedTaskDay = 1;
+              if (type === 'add_task') {
+                addTaskOrdinal += 1;
+                assignedTaskDay =
+                  typeof raw?.task_day === 'number' && Number.isFinite(raw.task_day)
+                    ? Math.max(1, Math.min(7, Math.round(raw.task_day)))
+                    : ((addTaskOrdinal - 1) % 7) + 1;
+              }
+
+              return {
+                id: `act-${stamp}-${i + 1}`,
+                type,
+                title,
+                description,
+                status: 'pending',
+                taskTitle: raw?.task_title ? String(raw.task_title).trim() : undefined,
+                taskCategory: validCategories.has(cat) ? cat : 'learn',
+                taskMinutes:
+                  typeof raw?.task_minutes === 'number'
+                    ? Math.max(15, Math.min(240, Math.round(raw.task_minutes)))
+                    : 45,
+                taskDay: assignedTaskDay,
+                opportunityId: raw?.opportunity_id ? String(raw.opportunity_id).trim() : undefined,
+                opportunityTitle: raw?.opportunity_title
+                  ? String(raw.opportunity_title).trim()
+                  : undefined,
+                organization: raw?.organization ? String(raw.organization).trim() : undefined,
+                opportunityType: validOppTypes.has(oppType) ? oppType : 'job',
+                opportunityLink: rawLink ?? undefined,
+                targetColumn: validColumns.has(col) ? col : undefined,
+              };
+            })
+            .filter((item): item is ProposedAction => item !== null)
+        : [];
+
+      return {
+        reply: parsed.reply.trim(),
+        proposedActions,
+      };
+    } catch (err) {
+      lastError = err;
+      const status = (err as { status?: number } | null)?.status;
+      const msg = err instanceof Error ? err.message.toLowerCase() : '';
+      const isTransient =
+        status === 429 ||
+        status === 500 ||
+        status === 503 ||
+        msg.includes('429') ||
+        msg.includes('503') ||
+        msg.includes('500') ||
+        msg.includes('unavailable') ||
+        msg.includes('high demand') ||
+        msg.includes('timeout') ||
+        err instanceof SyntaxError;
+      if (idx < attempts.length - 1 && isTransient) {
+        const delayMs =
+          status === 429 ? (idx === 0 ? 1500 : 2500) : idx === 0 ? 800 : 1500;
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        continue;
+      }
+      throw lastError;
+    }
+  }
+
+  throw lastError;
+}
+
+async function generateWeeklyPlanWithRetry(
+  ai: GoogleGenAI,
+  payload: {
+    profile: IncomingProfile;
+    analysis: SkillGapAnalysis | null;
+    completedDays: number[];
+    trackedOpportunities: TrackedOpportunity[];
+    memoryFacts: AgentMemoryFact[];
+  }
+): Promise<WeeklyPlanDay[]> {
+  const attempts = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-3.1-flash-lite'];
+  let lastError: unknown;
+
+  const totalWeeklyMinutes = payload.profile.hoursPerWeek * 60;
+  const avgDailyMinutes = Math.max(30, Math.round(totalWeeklyMinutes / 7));
+  const contextBlock = formatAgentContextBlock({
+    ...payload,
+    opportunities: [],
+  });
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const prompt = `${contextBlock}
+
+Today's Date: ${todayIso}
+Total Weekly Study & Job Search Budget: ${payload.profile.hoursPerWeek} hours (~${totalWeeklyMinutes} minutes total across 7 days, averaging ~${avgDailyMinutes} minutes/day).
+
+Create a realistic, high-impact 7-day weekly plan tailored specifically to ${payload.profile.name}:
+1. Return exactly 7 days numbered 1 through 7.
+2. Each day must contain 1 to 3 concrete actions with:
+   - "title": specific task referencing their actual skills, project names, skill gaps, or urgent tracked application deadlines/reminders.
+   - "category": strictly one of "learn", "build", "apply", or "network".
+   - "minutes": integer minutes per action so the full week stays realistic for their ~${totalWeeklyMinutes}-minute weekly budget.
+3. Prioritize any tracked applications with upcoming deadlines or reminder dates in Days 1-3.`;
+
+  const validCategories = new Set<WeeklyActionCategory>(['learn', 'build', 'apply', 'network']);
+
+  for (let idx = 0; idx < attempts.length; idx++) {
+    const modelName = attempts[idx];
+    try {
+      const response = await withTimeout(
+        ai.models.generateContent({
+          model: modelName,
+          contents: prompt,
+          config: {
+            systemInstruction:
+              'You are a technical placement strategist building realistic 7-day execution schedules for final-year engineering students in India. Return strictly valid JSON matching the schema.',
+            responseMimeType: 'application/json',
+            responseSchema: WEEKLY_PLAN_RESPONSE_SCHEMA,
+          },
+        }),
+        25000,
+        `weekly-plan:${modelName}`
+      );
+
+      const text = extractJsonText(response.text ?? '');
+      if (!text) {
+        throw new Error('Empty weekly plan response from model.');
+      }
+
+      const parsed = JSON.parse(text) as {
+        days?: Array<{
+          day?: number;
+          label?: string;
+          actions?: Array<{ title?: string; category?: string; minutes?: number }>;
+        }>;
+      };
+
+      if (!Array.isArray(parsed.days) || parsed.days.length === 0) {
+        throw new Error('Malformed weekly plan array returned by model.');
+      }
+
+      const stamp = Date.now();
+      const normalizedDays: WeeklyPlanDay[] = [];
+      for (let i = 0; i < 7; i++) {
+        const rawDay = parsed.days.find((d) => Number(d?.day) === i + 1) ?? parsed.days[i];
+        const dayNum = i + 1;
+        const label =
+          rawDay && typeof rawDay.label === 'string' && rawDay.label.trim()
+            ? rawDay.label.trim()
+            : `Day ${dayNum}`;
+        const rawActions = Array.isArray(rawDay?.actions) ? rawDay.actions.slice(0, 3) : [];
+        const actions = rawActions
+          .map((a, aIdx) => {
+            const title = String(a?.title ?? '').trim();
+            if (!title) return null;
+            const cat = String(a?.category ?? 'learn') as WeeklyActionCategory;
+            return {
+              id: `wk-${stamp}-d${dayNum}-${aIdx + 1}`,
+              title,
+              category: validCategories.has(cat) ? cat : 'learn',
+              minutes: Math.max(15, Math.min(240, Math.round(Number(a?.minutes) || 45))),
+            };
+          })
+          .filter((x): x is WeeklyPlanDay['actions'][number] => x !== null);
+
+        normalizedDays.push({
+          day: dayNum,
+          label,
+          actions:
+            actions.length > 0
+              ? actions
+              : [
+                  {
+                    id: `wk-${stamp}-d${dayNum}-1`,
+                    title: `Focused ${payload.profile.targetRole} practice & application review`,
+                    category: 'learn',
+                    minutes: Math.max(30, Math.min(120, avgDailyMinutes)),
+                  },
+                ],
+        });
+      }
+
+      return normalizedDays;
+    } catch (err) {
+      lastError = err;
+      const status = (err as { status?: number } | null)?.status;
+      const msg = err instanceof Error ? err.message.toLowerCase() : '';
+      const isTransient =
+        status === 429 ||
+        status === 500 ||
+        status === 503 ||
+        msg.includes('429') ||
+        msg.includes('503') ||
+        msg.includes('500') ||
+        msg.includes('unavailable') ||
+        msg.includes('high demand') ||
+        msg.includes('timeout') ||
+        err instanceof SyntaxError;
+      if (idx < attempts.length - 1 && isTransient) {
+        const delayMs =
+          status === 429 ? (idx === 0 ? 1500 : 2500) : idx === 0 ? 800 : 1500;
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        continue;
+      }
+      throw lastError;
+    }
+  }
+
+  throw lastError;
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
@@ -960,6 +1505,124 @@ async function startServer() {
       });
     } catch (err) {
       console.error('Opportunities matching error:', err);
+      const mapped = getFriendlyGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  app.post('/api/agent/chat', async (req: Request, res: Response) => {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+      res.status(503).json({
+        error: 'Gemini API key is not configured yet. Add GEMINI_API_KEY in Settings > Secrets and retry.',
+      });
+      return;
+    }
+
+    const rawBody = req.body as
+      | {
+          message?: unknown;
+          profile?: Partial<IncomingProfile>;
+          analysis?: SkillGapAnalysis | null;
+          completedDays?: number[];
+          trackedOpportunities?: TrackedOpportunity[];
+          opportunities?: RankedOpportunity[];
+          memoryFacts?: AgentMemoryFact[];
+          history?: AgentChatMessage[];
+        }
+      | undefined;
+
+    const message = typeof rawBody?.message === 'string' ? rawBody.message.trim() : '';
+    const profile = sanitizeIncomingProfile(rawBody?.profile);
+
+    if (!message || !profile) {
+      res.status(400).json({
+        error: 'Enter a message and complete your profile before chatting with Career Agent.',
+      });
+      return;
+    }
+
+    try {
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
+
+      const result = await generateAgentChatWithRetry(ai, {
+        message,
+        profile,
+        analysis: rawBody?.analysis ?? null,
+        completedDays: Array.isArray(rawBody?.completedDays) ? rawBody.completedDays : [],
+        trackedOpportunities: Array.isArray(rawBody?.trackedOpportunities)
+          ? rawBody.trackedOpportunities
+          : [],
+        opportunities: Array.isArray(rawBody?.opportunities) ? rawBody.opportunities : [],
+        memoryFacts: Array.isArray(rawBody?.memoryFacts) ? rawBody.memoryFacts : [],
+        history: Array.isArray(rawBody?.history) ? rawBody.history.slice(-10) : [],
+      });
+
+      res.json(result);
+    } catch (err) {
+      console.error('Career agent chat error:', err);
+      const mapped = getFriendlyGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  app.post('/api/agent/weekly-plan', async (req: Request, res: Response) => {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+      res.status(503).json({
+        error: 'Gemini API key is not configured yet. Add GEMINI_API_KEY in Settings > Secrets and retry.',
+      });
+      return;
+    }
+
+    const rawBody = req.body as
+      | {
+          profile?: Partial<IncomingProfile>;
+          analysis?: SkillGapAnalysis | null;
+          completedDays?: number[];
+          trackedOpportunities?: TrackedOpportunity[];
+          memoryFacts?: AgentMemoryFact[];
+        }
+      | undefined;
+
+    const profile = sanitizeIncomingProfile(rawBody?.profile);
+    if (!profile) {
+      res.status(400).json({
+        error: 'Complete your profile before generating a weekly plan.',
+      });
+      return;
+    }
+
+    try {
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
+
+      const days = await generateWeeklyPlanWithRetry(ai, {
+        profile,
+        analysis: rawBody?.analysis ?? null,
+        completedDays: Array.isArray(rawBody?.completedDays) ? rawBody.completedDays : [],
+        trackedOpportunities: Array.isArray(rawBody?.trackedOpportunities)
+          ? rawBody.trackedOpportunities
+          : [],
+        memoryFacts: Array.isArray(rawBody?.memoryFacts) ? rawBody.memoryFacts : [],
+      });
+
+      res.json({ days });
+    } catch (err) {
+      console.error('Weekly plan generation error:', err);
       const mapped = getFriendlyGeminiError(err);
       res.status(mapped.status).json({ error: mapped.message });
     }

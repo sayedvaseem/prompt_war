@@ -1,10 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  addMemoryFact,
   addSkillChip,
+  addTaskToWeeklyPlan,
+  applyProposedActionEffects,
+  buildInitialMemoryFacts,
   calculatePlanProgress,
+  calculateWeeklyProgress,
   createDemoProfile,
   createEmptyProfile,
+  deleteMemoryFact,
   deriveNextBestAction,
   filterOpportunitiesByType,
   formatMinutes,
@@ -12,20 +18,32 @@ import {
   getInitials,
   getReadinessTier,
   haveProfileDiagnosticInputsChanged,
+  mergeEmptyWeeklyDays,
   moveTrackedOpportunity,
+  moveWeeklyAction,
   normalizeProfile,
   parsePersistedState,
   removeSkillChip,
   removeTrackedOpportunity,
+  removeWeeklyAction,
   summarizeTracker,
   togglePlanDay,
+  toggleWeeklyAction,
   trackOpportunity,
+  updateMemoryFact,
+  updateProposedActionStatus,
   updateTrackedNote,
   updateTrackedReminder,
   validateProfile,
 } from './careerLogic';
 import { getFallbackOpportunities } from '../data/fallbackOpportunities';
-import type { RankedOpportunity, SkillGapAnalysis } from '../types/career';
+import type {
+  AgentChatMessage,
+  ProposedAction,
+  RankedOpportunity,
+  SkillGapAnalysis,
+  WeeklyPlanDay,
+} from '../types/career';
 
 test('demo profile passes validation completely', () => {
   const demo = createDemoProfile();
@@ -137,6 +155,10 @@ test('parsePersistedState gracefully handles corrupt JSON and valid payloads', (
     opportunities: [],
     opportunitiesSource: null,
     trackedOpportunities: [],
+    chatMessages: [],
+    weeklyPlan: [],
+    completedWeeklyActionIds: [],
+    memoryFacts: null,
     updatedAt: null,
   });
 
@@ -147,6 +169,10 @@ test('parsePersistedState gracefully handles corrupt JSON and valid payloads', (
     opportunities: [],
     opportunitiesSource: null,
     trackedOpportunities: [],
+    chatMessages: [],
+    weeklyPlan: [],
+    completedWeeklyActionIds: [],
+    memoryFacts: null,
     updatedAt: null,
   });
 
@@ -162,6 +188,9 @@ test('parsePersistedState gracefully handles corrupt JSON and valid payloads', (
   assert.deepEqual(parsed.completedDays, [1, 3]);
   assert.deepEqual(parsed.opportunities, []);
   assert.deepEqual(parsed.trackedOpportunities, []);
+  assert.deepEqual(parsed.chatMessages, []);
+  assert.deepEqual(parsed.weeklyPlan, []);
+  assert.equal(parsed.memoryFacts, null);
 });
 
 test('fallback opportunities list has 12-15 entries with valid structure', () => {
@@ -296,4 +325,161 @@ test('haveProfileDiagnosticInputsChanged detects removed skills, role edits, and
   };
   assert.equal(haveProfileDiagnosticInputsChanged(base, changedRole), true);
 });
+
+test('memory facts derive, edit, add, and delete cleanly', () => {
+  const demo = createDemoProfile();
+  const analysis: SkillGapAnalysis = {
+    readiness_score: 68,
+    readiness_reason: 'Solid full-stack projects.',
+    strengths: ['React'],
+    gaps: [
+      {
+        skill: 'System Design',
+        importance: 'high',
+        why_it_matters_for_this_role: 'Needed for SDE-1 interviews.',
+        resources: [{ title: 'System Design Primer', type: 'docs' }],
+      },
+    ],
+    plan: [],
+  };
+
+  let facts = buildInitialMemoryFacts(demo, analysis, []);
+  assert.equal(facts.length, 4);
+  assert.ok(facts.some((f) => f.label === 'Top gaps' && f.value.includes('System Design')));
+
+  facts = updateMemoryFact(facts, 'mem-hours-per-week', '22 hrs/week');
+  assert.equal(facts.find((f) => f.id === 'mem-hours-per-week')?.value, '22 hrs/week');
+
+  facts = addMemoryFact(facts, 'Preferred City', 'Bengaluru');
+  assert.equal(facts.length, 5);
+
+  facts = deleteMemoryFact(facts, 'mem-applications');
+  assert.equal(facts.length, 4);
+  assert.equal(facts.some((f) => f.id === 'mem-applications'), false);
+});
+
+test('weekly plan progress and proposed actions (accept/dismiss) work deterministically', () => {
+  const week: WeeklyPlanDay[] = [
+    {
+      day: 1,
+      label: 'Day 1',
+      actions: [
+        { id: 'w1-1', title: 'Solve 3 array sliding-window problems', category: 'learn', minutes: 60 },
+      ],
+    },
+  ];
+
+  const toggled = toggleWeeklyAction([], 'w1-1');
+  assert.deepEqual(toggled, ['w1-1']);
+  const progress = calculateWeeklyProgress(week, toggled);
+  assert.equal(progress.percentage, 100);
+  assert.equal(progress.completedMinutes, 60);
+
+  const expandedWeek = addTaskToWeeklyPlan(week, 'Apply to Postman Intern', 'apply', 30, 2);
+  assert.equal(expandedWeek.length, 7);
+  assert.equal(expandedWeek[1].actions.length, 1);
+
+  const addTaskAction: ProposedAction = {
+    id: 'act-1',
+    type: 'add_task',
+    title: 'Add Redis caching task',
+    description: 'Practice caching for CampusQueue.',
+    status: 'pending',
+    taskTitle: 'Add Redis cache to CampusQueue',
+    taskCategory: 'build',
+    taskMinutes: 90,
+    taskDay: 3,
+  };
+  const trackOppAction: ProposedAction = {
+    id: 'act-2',
+    type: 'track_opportunity',
+    title: 'Track Razorpay Backend Intern',
+    description: 'Fits Node.js and SQL.',
+    status: 'pending',
+    opportunityId: 'opp-rzp',
+    opportunityTitle: 'Backend Engineering Intern',
+    organization: 'Razorpay',
+    opportunityType: 'internship',
+    opportunityLink: 'https://razorpay.com/jobs/',
+  };
+  const statusAction: ProposedAction = {
+    id: 'act-3',
+    type: 'change_status',
+    title: 'Move Razorpay to Applied',
+    description: 'Update tracker status after submitting.',
+    status: 'pending',
+    opportunityId: 'opp-rzp',
+    targetColumn: 'Applied',
+  };
+
+  let stateSnap = applyProposedActionEffects({
+    action: addTaskAction,
+    weeklyPlan: expandedWeek,
+    trackedOpportunities: [],
+    opportunities: [],
+  });
+  assert.equal(stateSnap.weeklyPlan[2].actions.length, 1);
+
+  stateSnap = applyProposedActionEffects({
+    action: trackOppAction,
+    weeklyPlan: stateSnap.weeklyPlan,
+    trackedOpportunities: stateSnap.trackedOpportunities,
+    opportunities: [],
+  });
+  assert.equal(stateSnap.trackedOpportunities.length, 1);
+  assert.equal(stateSnap.trackedOpportunities[0].column, 'Saved');
+
+  stateSnap = applyProposedActionEffects({
+    action: statusAction,
+    weeklyPlan: stateSnap.weeklyPlan,
+    trackedOpportunities: stateSnap.trackedOpportunities,
+    opportunities: [],
+  });
+  assert.equal(stateSnap.trackedOpportunities[0].column, 'Applied');
+
+  const messages: AgentChatMessage[] = [
+    {
+      id: 'm1',
+      role: 'assistant',
+      content: 'Try these steps.',
+      createdAt: '2026-12-02T10:00:00Z',
+      proposedActions: [addTaskAction],
+    },
+  ];
+  const dismissed = updateProposedActionStatus(messages, 'm1', 'act-1', 'dismissed');
+  assert.equal(dismissed[0].proposedActions?.[0].status, 'dismissed');
+
+  // Move task from Day 3 to Day 2 and verify Day 2 receives it alongside its existing action
+  const movedId = stateSnap.weeklyPlan[2].actions[0].id;
+  const movedPlan = moveWeeklyAction(stateSnap.weeklyPlan, movedId, 2);
+  assert.equal(movedPlan[2].actions.length, 0);
+  assert.equal(movedPlan[1].actions.length, 2);
+  assert.equal(movedPlan[1].actions[1].id, movedId);
+
+  // Removing a completed task cleans both the day list and completed IDs
+  const removed = removeWeeklyAction(movedPlan, [movedId], movedId);
+  assert.equal(removed.weeklyPlan[1].actions.length, 1);
+  assert.deepEqual(removed.completedWeeklyActionIds, []);
+
+  // mergeEmptyWeeklyDays fills Day 3-7 while preserving Day 1 & Day 2 existing tasks
+  const generatedStub: WeeklyPlanDay[] = Array.from({ length: 7 }, (_, idx) => ({
+    day: idx + 1,
+    label: `Day ${idx + 1} · AI`,
+    actions: [
+      {
+        id: `gen-${idx + 1}`,
+        title: `Generated task ${idx + 1}`,
+        category: 'learn',
+        minutes: 60,
+      },
+    ],
+  }));
+  const merged = mergeEmptyWeeklyDays(removed.weeklyPlan, generatedStub);
+  assert.equal(merged.length, 7);
+  assert.equal(merged[0].actions[0].id, 'w1-1');
+  assert.equal(merged[1].actions[0].title, 'Apply to Postman Intern');
+  assert.equal(merged[2].actions[0].id, 'gen-3');
+  assert.equal(merged[6].actions[0].id, 'gen-7');
+});
+
 
