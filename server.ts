@@ -21,8 +21,8 @@ import type {
   WeeklyPlanDay,
 } from './src/types/career.ts';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const __filename = import.meta.url ? fileURLToPath(import.meta.url) : '';
+const __dirname = __filename ? path.dirname(__filename) : process.cwd();
 
 interface IncomingProject {
   title: string;
@@ -1335,7 +1335,7 @@ Create a realistic, high-impact 7-day weekly plan tailored specifically to ${pay
   throw lastError;
 }
 
-async function startServer() {
+export function createApiApp() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 
@@ -1628,6 +1628,11 @@ async function startServer() {
     }
   });
 
+  return app;
+}
+
+async function startServer() {
+  const app = createApiApp();
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
@@ -1655,7 +1660,20 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start CareerOS server:', err);
-  process.exit(1);
-});
+function isMainEntrypoint(): boolean {
+  if (process.env.VERCEL || !process.argv[1]) {
+    return false;
+  }
+  try {
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(__filename);
+  } catch {
+    return false;
+  }
+}
+
+if (isMainEntrypoint()) {
+  startServer().catch((err) => {
+    console.error('Failed to start CareerOS server:', err);
+    process.exit(1);
+  });
+}
